@@ -141,7 +141,23 @@ Dependências externas: os Inc. 1–5 rodam só com mocks (localmente e em previ
 
 ---
 
-## 5. Decisões pendentes (de vocês)
-1. **Urgentes no horário silencioso**: seguir o design (exceção opt-in, desligada por padrão; recomendado) ou manter o comportamento atual do motor (urgente sempre passa)?
-2. **Categorias**: trocar o seed pelas 8 categorias do design (recomendado)?
-3. **Limite diário padrão**: 5 avisos por pessoa, com resumo contando como 1 (recomendado)?
+## 5. Decisões tomadas (03/12/2026)
+1. **Urgentes no horário silencioso**: exceção opt-in por pessoa, desligada por padrão (segue o design).
+2. **Categorias**: o seed passa a ser a árvore de 8 categorias do design.
+3. **Limite diário padrão**: 5 avisos por pessoa; cada resumo conta como 1.
+
+---
+
+## 6. Ajustes pelo prompt da parte 2 (03/12/2026)
+- **Componentes**: shadcn/ui + Radix (copiados para `src/components/primitives`, re-estilizados com os tokens; nada de tema padrão do shadcn).
+- **Formulários**: react-hook-form + zodResolver com os schemas de `packages/shared`; o formulário de critérios é gerado dos metadados (`label`, `help`, `unit`, `adapters`); critérios não suportados pelas lojas escolhidas ficam desabilitados, com explicação.
+- **Rotas serverless** (Vercel Functions, com o JWT do usuário e rate limit por usuário):
+  - `POST/DELETE /api/push/subscription` (registrar/remover; chama a RPC com o token do usuário, então a RLS continua valendo);
+  - `POST /api/push/test` (envia o teste com VAPID; a chave privada fica só no servidor);
+  - `POST /api/monitors/interpret` (texto livre → critérios, Claude Haiku, com teto mensal);
+  - `POST /api/sites/test` → **ajuste proposto**: o contrato v1 já dispara o teste pelo próprio banco (RPC `request_site_test` → pg_net → workflow). A rota apenas chama essa RPC, sem guardar token do GitHub na Vercel (menos segredo exposto, mesmo resultado). Se você preferir `repository_dispatch` direto da Vercel, é só trocar a implementação; o workflow já aceita os dois gatilhos.
+- **Monitoramentos**: pausar, duplicar e **arquivar** (o arquivamento substitui o "excluir" do design: some da lista, e os achados continuam no histórico). Entra no contrato v2: `watches.archived_at`.
+- **PWA**: manifest com atalhos (Novo monitoramento, Achados), Serwist (precache do shell, cache de runtime, `/offline`), push e `notificationclick` focando a janela existente, feedback 👍/👎 pelas ações da notificação, ressincronização da inscrição a cada abertura do app.
+- **Feed**: puxar para atualizar (com botão alternativo) e Realtime.
+- **Qualidade**: Lighthouse mobile ≥ 90 (Performance, Acessibilidade, Boas práticas) e checklist de PWA instalável; Playwright nos perfis iPhone e Pixel cobrindo login, onboarding, criar monitoramento, testar site, mudar frequência e feedback; teste do service worker (push simulado → clique abre o detalhe certo).
+- **Cada incremento vai ao ar na Vercel**: depende do login na Vercel (pendente).
