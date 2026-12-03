@@ -1,0 +1,26 @@
+name: site-test
+# Disparado pelo banco (RPC request_site_test → pg_net → workflow_dispatch)
+# ou por repository_dispatch {event_type: "site-test", client_payload: {site_test_id}}.
+on:
+  workflow_dispatch:
+    inputs:
+      site_test_id: { description: "id em site_tests", required: true }
+  repository_dispatch:
+    types: [site-test]
+concurrency:
+  group: site-test-${{ inputs.site_test_id || github.event.client_payload.site_test_id }}
+  cancel-in-progress: false
+permissions: { contents: read }
+jobs:
+  site-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SITE_TEST_ID: ${{ inputs.site_test_id || github.event.client_payload.site_test_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm worker site-test --id "$SITE_TEST_ID"

@@ -1,0 +1,17 @@
+{
+  "name": "achados",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.25.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "worker": "pnpm --filter @achados/worker start",
+    "db:types": "supabase gen types typescript --linked --schema public > packages/shared/src/db-types.ts"
+  },
+  "devDependencies": {
+    "supabase": "^3.5.0",
+    "typescript": "^5.9.0"
+  }
+}

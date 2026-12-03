@@ -1,0 +1,36 @@
+name: push-test-page
+# Página temporária (Fase 1) para inscrever um celular no Web Push antes do PWA existir.
+# Só valores públicos: URL e anon key do Supabase (protegida por RLS) e a chave pública VAPID.
+on:
+  push:
+    branches: [main]
+    paths: ["tools/push-test/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    env:
+      CFG_URL: ${{ vars.SUPABASE_URL }}
+      CFG_ANON: ${{ vars.SUPABASE_ANON_KEY }}
+      CFG_VAPID: ${{ vars.VAPID_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: montar site
+        run: |
+          mkdir -p _site/push-test
+          cp tools/push-test/* _site/push-test/
+          printf 'window.ACHADOS = { supabaseUrl: "%s", supabaseAnonKey: "%s", vapidPublicKey: "%s" };\n' "$CFG_URL" "$CFG_ANON" "$CFG_VAPID" > _site/push-test/config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: d
+        uses: actions/deploy-pages@v4

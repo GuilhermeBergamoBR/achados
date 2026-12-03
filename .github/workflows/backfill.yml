@@ -1,0 +1,26 @@
+name: backfill
+on:
+  workflow_dispatch:
+    inputs:
+      source: { description: "fonte (vazio = todas)", default: "" }
+concurrency: { group: worker, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      IN_SOURCE: ${{ inputs.source }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          if [ -n "$IN_SOURCE" ]; then pnpm worker backfill --source "$IN_SOURCE"; else pnpm worker backfill; fi

@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+supabase/.temp/
+supabase/.branches/
+.vapid.json
+coverage/

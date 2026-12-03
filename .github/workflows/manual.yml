@@ -1,0 +1,30 @@
+name: manual
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        type: choice
+        options: [send-test, pair]
+        default: send-test
+      profile: { description: "nome ou id do perfil (vazio = todos)", default: "" }
+concurrency: { group: manual, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+      PUSH_TEST_URL: ${{ vars.PUSH_TEST_URL }}
+      IN_COMMAND: ${{ inputs.command }}
+      IN_PROFILE: ${{ inputs.profile }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - shell: bash
+        run: |
+          if [ -n "$IN_PROFILE" ]; then pnpm worker "$IN_COMMAND" --profile "$IN_PROFILE"; else pnpm worker "$IN_COMMAND"; fi

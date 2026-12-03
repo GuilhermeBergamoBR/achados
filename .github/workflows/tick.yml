@@ -1,0 +1,50 @@
+name: tick
+# Disparado a cada 15 min pelo pg_cron do Supabase (workflow_dispatch via pg_net).
+# O cron abaixo é só reserva (1x/hora), caso o disparo do banco falhe.
+on:
+  workflow_dispatch:
+    inputs:
+      trigger: { description: "origem", default: "manual" }
+      source: { description: "rodar só esta fonte (ex.: promobit)", default: "" }
+      force: { description: "ignorar cadência", type: boolean, default: false }
+      dry_run: { description: "simular (não grava alertas nem envia)", type: boolean, default: false }
+  schedule:
+    - cron: "41 * * * *"
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      IN_TRIGGER: ${{ github.event_name == 'schedule' && 'schedule' || inputs.trigger || 'manual' }}
+      IN_SOURCE: ${{ inputs.source }}
+      IN_FORCE: ${{ inputs.force }}
+      IN_DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: tick
+        shell: bash
+        run: |
+          ARGS=(--trigger "$IN_TRIGGER")
+          [ -n "$IN_SOURCE" ] && ARGS+=(--source "$IN_SOURCE")
+          [ "$IN_FORCE" = "true" ] && ARGS+=(--force)
+          [ "$IN_DRY_RUN" = "true" ] && ARGS+=(--dry-run)
+          # 1 nova tentativa com espera se o tick inteiro falhar (as fontes já têm retry próprio)
+          for i in 1 2; do pnpm worker tick "${ARGS[@]}" && exit 0; echo "tentativa $i falhou"; sleep $((30 * i)); done
+          exit 1

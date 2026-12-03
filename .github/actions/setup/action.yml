@@ -1,0 +1,12 @@
+name: setup
+description: Node 22 + pnpm com cache; instala só o worker e suas dependências
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+    - shell: bash
+      run: pnpm install --frozen-lockfile --filter "@achados/worker..." --prefer-offline

@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import { alertDecision, computeRefs, evaluateOffer, type PricePoint, type PriceRefs } from "../src/index.ts";
+
+const now = new Date("2026-12-03T15:00:00Z");
+const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000).toISOString();
+
+const refs = (over: Partial<PriceRefs> = {}): PriceRefs => ({
+  median30: 500,
+  samples30: 10,
+  min90: 450,
+  samples90: 20,
+  crossStoreMin: 480,
+  crossStoreCount: 2,
+  max15dBefore: 510,
+  ...over,
+});
+
+describe("computeRefs", () => {
+  it("mediana 30d, mínimo 90d e ignora o preço atual", () => {
+    const h: PricePoint[] = [
+      { price: 400, observed_at: daysAgo(80) },
+      { price: 520, observed_at: daysAgo(20) },
+      { price: 500, observed_at: daysAgo(10) },
+      { price: 480, observed_at: daysAgo(5) },
+      { price: 300, observed_at: daysAgo(0) }, // preço atual
+    ];
+    const r = computeRefs(h, now, { excludeSince: new Date(daysAgo(0.5)), otherStores: [{ price: 470 }, { price: 490 }] });
+    expect(r.median30).toBe(500);
+    expect(r.samples30).toBe(3);
+    expect(r.min90).toBe(400);
+    expect(r.crossStoreMin).toBe(470);
+    expect(r.max15dBefore).toBe(500);
+  });
+});
+
+describe("evaluateOffer", () => {
+  const base = { title: "Air fryer Mondial 4L", price: 300, shipping_cost: 0 };
+
+  it("desconto real forte passa e cita a mediana", () => {
+    const r = evaluateOffer({ offer: base, refs: refs(), criteria: {}, sensitivity: "balanced", now });
+    expect(r.realDiscountPct).toBe(40);
+    expect(r.passed).toBe(true);
+    expect(r.reason).toContain("−40% vs mediana 30d");
+    expect(r.reason).toContain("menor preço em 90 dias");
+  });
+
+  it("≥40% abaixo de referência confirmada é urgente", () => {
+    const r = evaluateOffer({ offer: base, refs: refs(), criteria: {}, sensitivity: "conservative", now });
+    expect(r.urgent).toBe(true);
+    expect(r.urgentReason).toBe("≥40% abaixo da referência");
+  });
+
+  it("preço normal não passa", () => {
+    const r = evaluateOffer({ offer: { ...base, price: 495 }, refs: refs(), criteria: {}, sensitivity: "balanced", now });
+    expect(r.passed).toBe(false);
+    expect(r.urgent).toBe(false);
+  });
+
+  it("obrigatório reprovado é filtro, mesmo com score alto", () => {
+    const r = evaluateOffer({ offer: base, refs: refs(), criteria: { max_total_price: 250, required: ["max_total_price"] }, sensitivity: "aggressive", now });
+    expect(r.requiredFailed).toEqual(["max_total_price"]);
+    expect(r.passed).toBe(false);
+    expect(r.urgent).toBe(false);
+  });
+
+  it("critério de preferência só pesa", () => {
+    const a = evaluateOffer({ offer: { ...base, price: 400 }, refs: refs(), criteria: { free_shipping: true, required: [] }, sensitivity: "balanced", now });
+    const b = evaluateOffer({ offer: { ...base, price: 400, shipping_cost: 20 }, refs: refs(), criteria: { free_shipping: true, required: [] }, sensitivity: "balanced", now });
+    expect(a.met).toContain("free_shipping");
+    expect(b.failed).toContain("free_shipping");
+    expect(a.score).toBeGreaterThan(b.score);
+  });
+
+  it("detecta preço \"de\" inflado", () => {
+    const r = evaluateOffer({ offer: { ...base, price: 480, list_price: 999 }, refs: refs(), criteria: {}, sensitivity: "balanced", now });
+    expect(r.flags).toContain("preco_de_inflado");
+    expect(r.reason).toContain("inflado");
+  });
+
+  it("detecta preço que subiu antes da promoção", () => {
+    const r = evaluateOffer({ offer: { ...base, price: 490 }, refs: refs({ max15dBefore: 650 }), criteria: {}, sensitivity: "balanced", now });
+    expect(r.flags).toContain("subiu_antes_da_promo");
+  });
+
+  it("sem histórico, o \"de\" vale pela metade", () => {
+    const noHist = refs({ median30: null, samples30: 0, min90: null, samples90: 0, crossStoreMin: null, crossStoreCount: 0, max15dBefore: null });
+    const r = evaluateOffer({ offer: { ...base, price: 300, list_price: 600 }, refs: noHist, criteria: {}, sensitivity: "balanced", now });
+    expect(r.breakdown.real_discount).toBe(12.5);
+    expect(r.urgent).toBe(false);
+  });
+
+  it("sinal da comunidade aumenta a nota", () => {
+    const quiet = evaluateOffer({ offer: { ...base, price: 420 }, refs: refs(), criteria: {}, sensitivity: "balanced", now });
+    const hot = evaluateOffer({ offer: { ...base, price: 420, community: { temperature: 900 } }, refs: refs(), criteria: {}, sensitivity: "balanced", now });
+    expect(hot.score).toBeGreaterThan(quiet.score);
+    expect(hot.reason).toContain("900° no Pelando");
+  });
+
+  it("relatos de \"preço subiu\" derrubam a nota", () => {
+    const r = evaluateOffer({ offer: { ...base, price: 420, community: { temperature: 900, price_up_reports: 3 } }, refs: refs(), criteria: {}, sensitivity: "balanced", now });
+    expect(r.flags).toContain("comunidade_preco_subiu");
+  });
+
+  it("sensibilidade muda o limiar e o ajuste por feedback soma", () => {
+    const args = { offer: { ...base, price: 430 }, refs: refs(), criteria: {}, now };
+    const s = evaluateOffer({ ...args, sensitivity: "balanced" }).score;
+    expect(evaluateOffer({ ...args, sensitivity: "aggressive" }).threshold).toBe(48);
+    expect(evaluateOffer({ ...args, sensitivity: "balanced", thresholdAdjust: 5 }).threshold).toBe(65);
+    expect(s).toBeGreaterThan(0);
+  });
+
+  it("condição: usado no título reprova quando pede novo", () => {
+    const r = evaluateOffer({ offer: { ...base, title: "iPhone 13 usado vitrine" }, refs: refs(), criteria: { condition: "new" }, sensitivity: "balanced", now });
+    expect(r.requiredFailed).toContain("condition");
+  });
+});
+
+describe("alertDecision (anti-spam)", () => {
+  const s = {
+    passed: true,
+    urgent: false,
+    total: 100,
+    lastAlertPrice: null,
+    watchLastAlertAt: null,
+    cooldownMinutes: 360,
+    baselineUntil: null,
+    sourceFirstRun: false,
+    now,
+  };
+  it("alerta normal", () => expect(alertDecision(s).alert).toBe(true));
+  it("partida a frio do monitoramento", () => expect(alertDecision({ ...s, baselineUntil: new Date(now.getTime() + 1000) }).alert).toBe(false));
+  it("urgente fura a partida a frio do monitoramento", () =>
+    expect(alertDecision({ ...s, urgent: true, baselineUntil: new Date(now.getTime() + 1000) }).alert).toBe(true));
+  it("partida a frio da fonte é sempre silenciosa", () => expect(alertDecision({ ...s, urgent: true, sourceFirstRun: true }).alert).toBe(false));
+  it("só realerta se cair ≥5%", () => {
+    expect(alertDecision({ ...s, lastAlertPrice: 104 }).alert).toBe(false);
+    expect(alertDecision({ ...s, lastAlertPrice: 106 }).alert).toBe(true);
+  });
+  it("cool-down por monitoramento", () => {
+    expect(alertDecision({ ...s, watchLastAlertAt: new Date(now.getTime() - 60 * 60_000) }).alert).toBe(false);
+    expect(alertDecision({ ...s, urgent: true, watchLastAlertAt: new Date(now.getTime() - 60 * 60_000) }).alert).toBe(true);
+  });
+});

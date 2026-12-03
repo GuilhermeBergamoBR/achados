@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Achados (teste)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>Achados · teste de push</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body { max-width: 34rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; line-height: 1.5; }
+    h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    p.sub { margin: 0 0 1.5rem; opacity: .75; }
+    label { display: block; font-weight: 600; margin: 1rem 0 .35rem; }
+    input { width: 100%; box-sizing: border-box; font: inherit; padding: .7rem .8rem; border-radius: .6rem; border: 1px solid #8884; }
+    button { width: 100%; margin-top: 1.25rem; font: inherit; font-weight: 600; padding: .85rem; border: 0; border-radius: .7rem; background: #2563eb; color: #fff; }
+    button:disabled { opacity: .5; }
+    .box { margin-top: 1.25rem; padding: .9rem 1rem; border-radius: .7rem; background: #8881; }
+    .ok { background: #16a34a22; } .err { background: #dc262622; }
+    ol { padding-left: 1.2rem; } code { font-size: .9em; }
+  </style>
+</head>
+<body>
+  <h1>Achados: ativar notificações</h1>
+  <p class="sub">Página temporária para testar o push. Ela será substituída pelo app.</p>
+
+  <div id="ios" class="box" hidden>
+    <strong>No iPhone:</strong>
+    <ol>
+      <li>Toque em <em>Compartilhar</em> → <em>Adicionar à Tela de Início</em>.</li>
+      <li>Abra o ícone <em>Achados (teste)</em> que apareceu na tela.</li>
+      <li>Volte a esta tela e toque em <em>Ativar</em>.</li>
+    </ol>
+  </div>
+
+  <label for="code">Código de pareamento</label>
+  <input id="code" autocomplete="one-time-code" placeholder="ex.: a1B2c3D4">
+  <label for="nick">Nome deste aparelho</label>
+  <input id="nick" placeholder="ex.: celular do Gui">
+  <button id="go">Ativar notificações</button>
+  <div id="status" class="box" hidden></div>
+
+  <script src="config.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const cfg = window.ACHADOS || {};
+    const params = new URLSearchParams(location.search);
+    $("code").value = params.get("code") || localStorage.getItem("achados-code") || "";
+    if ($("code").value) localStorage.setItem("achados-code", $("code").value);
+
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+    if (isIOS && !standalone) $("ios").hidden = false;
+    const platform = isIOS ? "ios" : /android/i.test(navigator.userAgent) ? "android" : "desktop";
+
+    function show(msg, cls) { const s = $("status"); s.hidden = false; s.className = "box " + (cls || ""); s.textContent = msg; }
+
+    function b64ToBytes(b64) {
+      const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+      const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+      return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+    }
+
+    $("go").onclick = async () => {
+      $("go").disabled = true;
+      try {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window))
+          throw new Error(isIOS ? "No iPhone, adicione à Tela de Início e abra pelo ícone." : "Este navegador não suporta push.");
+        if (!cfg.supabaseUrl || !cfg.vapidPublicKey) throw new Error("Configuração ausente (config.js).");
+        const code = $("code").value.trim();
+        if (!code) throw new Error("Informe o código de pareamento.");
+        localStorage.setItem("achados-code", code);
+
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") throw new Error("Permissão negada. Libere as notificações nas configurações.");
+
+        const reg = await navigator.serviceWorker.register("sw.js");
+        await navigator.serviceWorker.ready;
+        const sub = (await reg.pushManager.getSubscription()) ||
+          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(cfg.vapidPublicKey) }));
+        const j = sub.toJSON();
+
+        const res = await fetch(cfg.supabaseUrl + "/rest/v1/rpc/pair_push_subscription", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: cfg.supabaseAnonKey, Authorization: "Bearer " + cfg.supabaseAnonKey },
+          body: JSON.stringify({
+            p_code: code, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
+            p_platform: platform, p_nickname: $("nick").value.trim() || null, p_user_agent: navigator.userAgent.slice(0, 300),
+          }),
+        });
+        if (!res.ok) {
+          const t = await res.text();
+          throw new Error(t.includes("invalid or expired") ? "Código inválido ou expirado. Gere outro no Actions (manual → pair)." : "Erro ao registrar: " + t.slice(0, 200));
+        }
+        localStorage.removeItem("achados-code");
+        show("✅ Pronto! Este aparelho vai receber os achados. Agora rode o workflow \"manual → send-test\" no GitHub.", "ok");
+      } catch (e) {
+        show("⚠️ " + e.message, "err");
+      } finally {
+        $("go").disabled = false;
+      }
+    };
+
+    if (location.hash.startsWith("#n=")) show("Notificação aberta: " + decodeURIComponent(location.hash.slice(3)));
+  </script>
+</body>
+</html>
