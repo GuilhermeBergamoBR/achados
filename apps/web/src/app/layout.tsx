@@ -3,7 +3,10 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "@/styles/globals.css";
 import { ThemeProvider } from "@/components/layout/theme-provider";
+import { SimulationBanner } from "@/components/layout/simulation-banner";
 import { ToastProvider } from "@/components/patterns/toast";
+import { QueryProvider } from "@/data/query-provider";
+import { ServicesProvider } from "@/services/provider";
 import { THEME_COLORS, themeInitScript } from "@/lib/theme";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -41,7 +44,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ServicesProvider>
+            <QueryProvider>
+              <ToastProvider>
+                <SimulationBanner />
+                {children}
+              </ToastProvider>
+            </QueryProvider>
+          </ServicesProvider>
         </ThemeProvider>
       </body>
     </html>

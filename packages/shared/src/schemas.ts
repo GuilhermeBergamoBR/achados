@@ -122,7 +122,7 @@ export const PushPayload = z.object({
   v: z.literal(1),
   title: z.string().max(80),
   body: z.string().max(240),
-  /** deep link relativo ao PWA, ex.: /achado/<match_id>?n=<notification_id> */
+  /** deep link relativo ao PWA, ex.: /achados/<match_id>?n=<notification_id> */
   url: z.string().startsWith("/"),
   image: z.string().url().optional(),
   /** colapsa notificações repetidas do mesmo assunto */
@@ -145,9 +145,9 @@ export const PUSH_PAYLOAD_MAX_BYTES = 3000;
 /** Rotas (deep links) do PWA — contrato com a parte 2. */
 export const DeepLinks = {
   match: (matchId: string, notificationId?: string) =>
-    `/achado/${matchId}${notificationId ? `?n=${notificationId}` : ""}`,
-  digest: (digestId: string) => `/resumo/${digestId}`,
-  health: () => `/saude`,
-  watch: (watchId: string) => `/monitoramento/${watchId}`,
-  home: () => `/`,
+    `/achados/${matchId}${notificationId ? `?n=${notificationId}` : ""}`,
+  digest: (digestId: string) => `/resumos/${digestId}`,
+  health: () => `/ajustes/saude`,
+  watch: (watchId: string) => `/monitores/${watchId}/editar`,
+  home: () => `/achados`,
 } as const;

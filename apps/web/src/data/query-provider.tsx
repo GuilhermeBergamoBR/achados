@@ -1,0 +1,59 @@
+"use client";
+
+import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSimulation } from "@/services/provider";
+import { OfflineError, NotFoundError, ServiceError } from "@/services/types";
+
+/** Versão do cache persistido: mude quando o formato dos dados mudar (o cache antigo é descartado). */
+export const CACHE_BUSTER = "achados-cache-v1";
+
+function makeClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        // mantém o último dado bom por 7 dias (offline mostra o cache com timestamp)
+        gcTime: 7 * 24 * 3600_000,
+        retry: (count, err) => !(err instanceof NotFoundError || err instanceof OfflineError || (err instanceof ServiceError && err.code === "VALIDATION")) && count < 2,
+        refetchOnWindowFocus: true,
+        networkMode: "offlineFirst",
+      },
+      mutations: { networkMode: "online", retry: 0 },
+    },
+  });
+}
+
+export function QueryProvider({ children }: { children: ReactNode }) {
+  const [client] = useState(makeClient);
+  const [persister] = useState(() =>
+    typeof window === "undefined"
+      ? undefined
+      : createSyncStoragePersister({ storage: window.localStorage, key: "achados-query-cache", throttleTime: 1000 }),
+  );
+  const sim = useSimulation();
+
+  // a simulação "offline" também derruba o onlineManager, para a UI se comportar como sem rede
+  useEffect(() => {
+    if (sim === "offline") onlineManager.setOnline(false);
+    else onlineManager.setOnline(typeof navigator === "undefined" ? true : navigator.onLine);
+  }, [sim]);
+
+  if (!persister) return <>{children}</>;
+  return (
+    <PersistQueryClientProvider
+      client={client}
+      persistOptions={{
+        persister,
+        buster: CACHE_BUSTER,
+        maxAge: 7 * 24 * 3600_000,
+        // só consultas de leitura bem-sucedidas vão para o cache local; nada de dados de sessão sensíveis
+        dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === "success" && q.queryKey[0] !== "session" },
+      }}
+    >
+      {children}
+    </PersistQueryClientProvider>
+  );
+}

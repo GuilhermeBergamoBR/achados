@@ -196,7 +196,7 @@ Realtime: habilite no PWA para `notifications` (filtro `profile_id=eq.<meu>`), `
   "v": 1,
   "title": "⚡ Air fryer Mondial 4L",            // ≤ 80
   "body": "Amazon · por R$ 299 · −32% vs mediana 30d · menor preço em 90 dias", // ≤ 240
-  "url": "/achado/<match_id>?n=<notification_id>",  // deep link relativo ao PWA
+  "url": "/achados/<match_id>?n=<notification_id>",  // deep link relativo ao PWA
   "image": "https://…",                         // opcional (Android/desktop)
   "tag": "m-<match_id>",                        // colapsa repetições; resumo usa "digest"; aviso técnico "src-<fonte>"
   "nid": "<notification_id>",                   // para feedback/abertura
@@ -214,11 +214,11 @@ Service worker do PWA:
 ### Deep links (rotas que o PWA precisa ter)
 | Rota | Conteúdo |
 |---|---|
-| `/achado/:matchId?n=:notificationId` | detalhe: `v_feed` (por `match_id`) + `get_offer_detail(offer_id)`. Com `n`, chamar `mark_notification_opened`. Botões 👍 👎 "menos disso". |
-| `/resumo/:digestId` | `get_digest` |
-| `/saude` | `v_source_health` + `v_quotas` + últimos `ticks` |
-| `/monitoramento/:watchId` | edição do monitoramento |
-| `/` | feed |
+| `/achados/:matchId?n=:notificationId` | detalhe: `v_feed` (por `match_id`) + `get_offer_detail(offer_id)`. Com `n`, chamar `mark_notification_opened`. Botões 👍 👎 "menos disso". |
+| `/resumos/:digestId` | `get_digest` |
+| `/ajustes/saude` | `v_source_health` + `v_quotas` + últimos `ticks` |
+| `/monitores/:watchId/editar` | edição do monitoramento |
+| `/achados` | feed |
 
 Helpers: `DeepLinks.match()`, `DeepLinks.digest()` etc. em `@achados/shared`.
 
@@ -260,4 +260,5 @@ A lista exibida ao usuário vem de `sites` (com `support_status`, `status_reason
 ---
 
 ## 10. Changelog
+- **v1.1 (2026-12-03)**: deep links alinhados ao `design/flows.md` (`/achados/:id`, `/resumos/:id`, `/ajustes/saude`, `/monitores/:id/editar`).
 - **v1 (2026-12-03)**: schema inicial, RLS, views/RPCs, payload do push, deep links, fluxo de teste de site.

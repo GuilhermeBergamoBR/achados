@@ -8,7 +8,7 @@ describe("payload do push", () => {
       v: 1,
       title: "x".repeat(80),
       body: "ç".repeat(240),
-      url: "/achado/1",
+      url: "/achados/1",
       image: `https://example.com/${"a".repeat(2900)}.jpg`,
       tag: "t",
       kind: "match",
