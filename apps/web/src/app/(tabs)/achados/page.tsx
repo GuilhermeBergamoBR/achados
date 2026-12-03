@@ -3,7 +3,7 @@ import { Main } from "@/components/layout/app-shell";
 import { Placeholder } from "@/components/layout/placeholder";
 import { AppHeader } from "@/components/patterns/app-header";
 
-export const metadata: Metadata = { title: "Achados" };
+export const metadata: Metadata = { title: { absolute: "Achados" } };
 
 export default function Page() {
   return (
