@@ -27,3 +27,13 @@
 - `time` chega como `HH:MM:SS`; o dispatcher normaliza para `HH:MM`.
 - Promobit: `offer_price_type` diferente de `NORMAL` (cupom, "a partir de") não é preço de produto. Na Fase 1, essas ofertas são ignoradas.
 - iOS: push sem botões e sem imagem, e só com o app na Tela de Início.
+
+## App web (`apps/web`, parte 2)
+- Fonte da verdade visual: `design/` (tokens → aparência; screens → layout/microcopy/estados; flows → navegação; components → contratos). Plano e decisões: `docs/PLANO-WEB.md`.
+- Tokens: **nunca** edite `src/styles/tokens.css`; ele é gerado de `design/tokens.json` (`pnpm --filter @achados/web tokens`, roda sozinho antes de dev/build). O teste `tokens.test.ts` confere se está em dia e o contraste AA dos pares de cor.
+- Regra de contraste: sobre `surface-selected`, texto só em `text-primary`/`text-secondary` (`text-tertiary` dá 4,29:1 no claro).
+- Componentes em `src/components/{primitives,patterns,domain,layout}`. Componentes que recebem ícones (funções) por props não podem ter `"use client"` se forem usados por Server Components.
+- Dialogs/sheets controlados devolvem o foco a quem abriu (`useReturnFocus` em `overlays.tsx`).
+- Dinheiro na UI em centavos inteiros (`lib/money.ts`); desconhecido = `null`. Datas em `lib/dates.ts` (America/Sao_Paulo).
+- Comandos: `pnpm --filter @achados/web dev | build | test | e2e`. E2E roda contra o build (`next start`, porta 3100) nos perfis iPhone, Pixel e 360px, com axe (WCAG 2.2 AA) em claro e escuro.
+- Páginas ainda não implementadas usam `<Placeholder increment={n} />`. Nunca simule funcionalidade que não existe.

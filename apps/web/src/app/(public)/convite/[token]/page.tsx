@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import { Main } from "@/components/layout/app-shell";
+import { Placeholder } from "@/components/layout/placeholder";
+import { AppHeader } from "@/components/patterns/app-header";
+
+export const metadata: Metadata = { title: "Convite" };
+
+export default function Page() {
+  return (
+    <>
+      <AppHeader title="Convite" variant="detail" />
+      <Main>
+        <Placeholder increment={7} what="O aceite de convite" />
+      </Main>
+    </>
+  );
+}

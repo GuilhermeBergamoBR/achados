@@ -18,6 +18,7 @@ Precedência seguida: tokens → aparência; screens → layout, microcopy e est
 | D6 | O protótipo carrega Tailwind e fontes por CDN e tem JS imperativo | Não reaproveitar código; só comportamento e visual |
 | D7 | Não há especificação de Privacidade, Termos e "Sobre" (citados na tela 15 e no login) | Páginas simples na Inc. 5 (texto a revisar por vocês) |
 | D8 | "Até dois membros por casa" é decisão proposta | Implementar com limite configurável (2) |
+| D9 | **Contraste** (achado pelo teste automático): `text-tertiary` sobre `surface-selected` no tema claro = 4,29:1 (< 4,5 AA) | Regra de uso: sobre `surface-selected` só `text-primary`/`text-secondary` (5,12:1). O token não foi alterado; se quiser, escurecer `text-tertiary` para ~#55675D resolve na origem |
 
 ### 1.2 Design × motor já implementado (contrato v1)
 | # | Lacuna | Mudança proposta no backend (contrato **v2**) |

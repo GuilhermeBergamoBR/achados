@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background: var(--app-background);
+  }
+  body {
+    min-height: 100dvh;
+    background: var(--app-background);
+    color: var(--app-text-primary);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  /* foco visível em tudo que é interativo (2px + offset 3px, cor de foco do tema) */
+  :where(a, button, input, select, textarea, [tabindex], [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="slider"]):focus-visible {
+    outline: 2px solid var(--app-focus);
+    outline-offset: 3px;
+    border-radius: var(--radius-sm);
+  }
+  h1:focus,
+  [data-route-focus]:focus {
+    outline: none;
+  }
+  /* inputs nunca abaixo de 16px: evita o zoom automático do iOS */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+  ::selection {
+    background: var(--app-primary-soft);
+    color: var(--app-text-primary);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .pt-safe {
+    padding-top: var(--app-safe-area-top);
+  }
+  .pb-safe {
+    padding-bottom: var(--app-safe-area-bottom);
+  }
+  .press {
+    transition:
+      transform var(--app-duration-fast) var(--app-ease-standard),
+      background-color var(--app-duration-fast) var(--app-ease-standard);
+  }
+  .press:active:not(:disabled) {
+    transform: scale(var(--app-press-scale));
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .route-enter {
+    animation: route-enter var(--app-duration-normal) var(--app-ease-enter);
+  }
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--app-route-enter-distance, 12px));
+  }
+}
+@keyframes shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
