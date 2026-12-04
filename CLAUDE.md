@@ -6,7 +6,7 @@
 
 ## Comandos
 - `pnpm install`, `pnpm typecheck`, `pnpm test`
-- Worker local (com `.env` exportado): `pnpm worker tick --dry-run`, `pnpm worker tick --source promobit --force`, `pnpm worker send-test`, `pnpm worker pair --profile Gui`, `pnpm worker watch-add --title "Air fryer" --query "air fryer" --category eletroportateis --max 400`
+- Worker local (com `.env` exportado): `pnpm worker tick --dry-run`, `pnpm worker tick --source promobit --force`, `pnpm worker send-test`, `pnpm worker pair --profile Gui`, `pnpm worker watch-add --title "Air fryer" --query "air fryer" --category eletrodomesticos --max 400`
 - Banco: `pnpm exec supabase db push` (migrations em `supabase/migrations`, nomes `YYYYMMDDHHMMSS_*.sql`, sempre idempotentes nos seeds); tipos: `pnpm db:types`.
 - Actions: `gh workflow run tick -f force=true`, `gh workflow run manual -f command=send-test`, `gh run list -w tick`.
 

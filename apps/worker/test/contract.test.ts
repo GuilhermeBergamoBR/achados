@@ -17,6 +17,9 @@ function columns(table: string): Set<string> {
     .map((l) => l.trim())
     .filter((l) => /^[a-z_]+ /.test(l) && !/^(unique|primary|constraint|check)\b/.test(l))
     .map((l) => l.split(" ")[0]!);
+  // colunas acrescentadas depois (alter table ... add column [if not exists] x)
+  for (const st of sql.matchAll(new RegExp(String.raw`alter table ${table}\b([\s\S]*?);`, "g")))
+    for (const c of st[1]!.matchAll(/add column (?:if not exists )?([a-z_]+)/g)) cols.push(c[1]!);
   return new Set(cols);
 }
 

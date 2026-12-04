@@ -124,6 +124,7 @@ Decisões:
 - Migrations e ajustes B1–B18 (categorias, frequência por monitor, `criteria_results`, `match_feedback`, privacidade, opt-in de urgente, bootstrap da casa, convites, `site_tests.stage`, mapeamentos).
 - `CONTRACT.md` v2; testes do motor atualizados.
 - *Aceite*: teste de contrato Zod × banco verde; dispatcher com relógio simulado cobrindo monitor × pessoa.
+- *Feito (04/12/2026)*: migrations `20261204000001_contract_v2` e `…02_sites_real_status` aplicadas no Supabase; `db-types.ts` gerado. Pendências conscientes: (1) o motor ainda não avalia os critérios novos do v1.2 (aparecem como `unsupported` em `criteria_results`); (2) `bootstrap_household` só funciona depois de configurar `app_config.allowed_emails` (fora do repositório, no Inc. 7); (3) "verificar novamente" usa `dispatch_workflow`, que depende do PAT do GitHub ainda pendente.
 
 **Inc. 7: Dados reais, autenticação e PWA**
 - Implementação Supabase dos serviços; magic link (sessão navegador ↔ app instalado); convite e aceite.

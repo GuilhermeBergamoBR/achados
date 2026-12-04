@@ -173,7 +173,7 @@ export const havanInstagram: SourceAdapter = {
   id: "havan_instagram",
   name: "Havan Marília (Instagram)",
   capabilities: {
-    categories: ["casa", "eletronicos", "outros", "cozinha", "eletroportateis", "eletrodomesticos", "cama-mesa-banho", "moveis-decoracao", "celulares", "informatica", "tv-audio"],
+    categories: ["casa", "eletronicos", "moda", "outros", "cozinha", "eletrodomesticos", "moveis", "limpeza-organizacao", "decoracao", "celulares", "computadores", "acessorios", "roupas", "calcados", "outros-itens"],
     criteria: ["max_total_price", "min_real_discount_pct", "below_lowest_seen", "store_pickup_marilia", "official_store_only", "min_interest_free_installments"],
     cost: { provider: "apify", usdPerCall: 12 * APIFY_USD_PER_RESULT },
     minCadenceMinutes: 240,

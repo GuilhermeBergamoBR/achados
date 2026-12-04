@@ -141,3 +141,24 @@ describe("alertDecision (anti-spam)", () => {
     expect(alertDecision({ ...s, urgent: true, watchLastAlertAt: new Date(now.getTime() - 60 * 60_000) }).alert).toBe(true);
   });
 });
+
+describe("resultado por critério (contrato v2)", () => {
+  it("esperado × observado, 5 estados, obrigatórios primeiro", async () => {
+    const { evaluateOffer } = await import("../src/index.ts");
+    const r = evaluateOffer({
+      offer: { title: "Jogo de panelas", price: 289.9, shipping_cost: 0, rating: 4.8, review_count: 312, local_store: true } as never,
+      refs: { median30: 376.5, samples30: 5, min90: 349.9, samples90: 8, crossStoreMin: null, crossStoreCount: 0, max15dBefore: null } as never,
+      criteria: { max_total_price: 350, min_real_discount_pct: 20, min_interest_free_installments: 6, preferred_brands: ["Tramontina"], required: ["max_total_price", "min_real_discount_pct"] },
+      sensitivity: "balanced",
+      now: new Date("2026-12-03T17:00:00Z"),
+    });
+    const byKey = Object.fromEntries(r.criteriaResults.map((c) => [c.key, c]));
+    expect(r.criteriaResults.slice(0, 2).map((c) => c.required)).toEqual([true, true]);
+    const { formatBRL } = await import("../src/index.ts");
+    expect(byKey.max_total_price).toMatchObject({ label: "Preço máximo total", expected: formatBRL(350), observed: formatBRL(289.9), result: "passed", required: true });
+    expect(byKey.min_real_discount_pct).toMatchObject({ expected: "20%", result: "passed" });
+    expect(byKey.min_interest_free_installments).toMatchObject({ result: "unknown", observed: null });
+    // o motor ainda não avalia marcas preferidas: aparece como não suportado, nunca como cumprido
+    expect(byKey.preferred_brands).toMatchObject({ result: "unsupported", expected: "Tramontina" });
+  });
+});

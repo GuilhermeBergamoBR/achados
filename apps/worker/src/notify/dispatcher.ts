@@ -12,12 +12,15 @@
  */
 import {
   decideDelivery,
+  digestDueAt,
   DeepLinks,
   digestText,
   fromLocal,
   localParts,
   nextDigestAt,
   NotificationPrefs,
+  PRIVATE_PUSH_TEXT,
+  type MonitorFrequency,
   type PushPayload,
 } from "@achados/shared";
 import { db, must, type ProfileRow } from "../db.ts";
@@ -46,25 +49,34 @@ function clean(r: Record<string, unknown>) {
     quiet_start: typeof r.quiet_start === "string" ? r.quiet_start.slice(0, 5) : r.quiet_start,
     quiet_end: typeof r.quiet_end === "string" ? r.quiet_end.slice(0, 5) : r.quiet_end,
     telegram_chat_id: r.telegram_chat_id ?? null,
+    daily_limit: r.daily_limit == null ? null : Number(r.daily_limit),
   };
 }
 
 /** Início do dia local (America/Sao_Paulo) em UTC. */
 const startOfLocalDay = (now: Date) => fromLocal(localParts(now).date, 0);
 
-async function counters(profileId: string, now: Date) {
+/**
+ * Mensagens despachadas hoje (dia local) pela pessoa: individuais, urgentes e resumos (cada resumo conta 1).
+ * Teste manual não entra (screens §13).
+ */
+async function counters(profileId: string, now: Date, watchId?: string | null) {
   const since = startOfLocalDay(now).toISOString();
   const rows = must(
     await db()
       .from("notifications")
-      .select("urgent")
+      .select("urgent, kind, matches(watch_id)")
       .eq("profile_id", profileId)
-      .eq("kind", "match")
+      .in("kind", ["match", "digest"])
       .in("status", ["sent", "opened"])
       .gte("sent_at", since),
     "notifications counters",
-  ) as { urgent: boolean }[];
-  return { sentToday: rows.filter((r) => !r.urgent).length, urgentSentToday: rows.filter((r) => r.urgent).length };
+  ) as unknown as { urgent: boolean; kind: string; matches: { watch_id: string } | null }[];
+  return {
+    sentToday: rows.length,
+    urgentSentToday: rows.filter((r) => r.urgent).length,
+    watchSentToday: watchId ? rows.filter((r) => r.kind === "match" && r.matches?.watch_id === watchId).length : 0,
+  };
 }
 
 export interface MatchForNotify {
@@ -78,13 +90,19 @@ export interface MatchForNotify {
   title: string;
   body: string;
   image_url: string | null;
+  monitor?: MonitorFrequency;
 }
 
 /** Cria uma notificação por pessoa, já com a decisão de entrega. */
 export async function enqueueMatch(m: MatchForNotify, recipients: string[], prefs: Map<string, NotificationPrefs>, now: Date) {
   for (const pid of recipients) {
     const p = prefs.get(pid) ?? NotificationPrefs.parse({ profile_id: pid });
-    const d = decideDelivery(p, { urgent: m.urgent, categoryId: m.category_id, watchId: m.watch_id, score: m.score, threshold: m.threshold }, await counters(pid, now), now);
+    const d = decideDelivery(
+      p,
+      { urgent: m.urgent, categoryId: m.category_id, watchId: m.watch_id, score: m.score, threshold: m.threshold, monitor: m.monitor },
+      await counters(pid, now, m.watch_id),
+      now,
+    );
     const status = d.action === "send" || d.action === "schedule" ? "queued" : d.action === "digest" ? "grouped" : "suppressed";
     const ins = await db()
       .from("notifications")
@@ -100,6 +118,7 @@ export async function enqueueMatch(m: MatchForNotify, recipients: string[], pref
         image_url: m.image_url,
         tag: `m-${m.match_id}`,
         scheduled_for: d.action === "schedule" ? d.at.toISOString() : now.toISOString(),
+        digest_due_at: d.action === "digest" ? d.dueAt.toISOString() : null,
       })
       .select("id")
       .single();
@@ -123,13 +142,15 @@ interface NotificationRow {
   created_at: string;
 }
 
-function payloadOf(n: NotificationRow): PushPayload {
+function payloadOf(n: NotificationRow, prefs?: NotificationPrefs): PushPayload {
+  // privacidade da tela de bloqueio: texto genérico, sem imagem (o link continua levando ao achado)
+  const hide = prefs?.lockscreen_details === false && (n.kind === "match" || n.kind === "digest");
   return {
     v: 1,
-    title: n.title.slice(0, 80),
-    body: n.body.slice(0, 240),
+    title: (hide ? PRIVATE_PUSH_TEXT.title : n.title).slice(0, 80),
+    body: (hide ? PRIVATE_PUSH_TEXT.body : n.body).slice(0, 240),
     url: n.url,
-    ...(n.image_url ? { image: n.image_url } : {}),
+    ...(n.image_url && !hide ? { image: n.image_url } : {}),
     tag: (n.tag ?? n.id).slice(0, 64),
     nid: n.id,
     kind: n.kind,
@@ -148,7 +169,7 @@ export async function deliver(n: NotificationRow, prefs?: NotificationPrefs): Pr
   let error: string | null = null;
   try {
     if (pushConfigured()) {
-      const d = await sendToProfile(n.profile_id, payloadOf(n));
+      const d = await sendToProfile(n.profile_id, payloadOf(n, prefs));
       deliveries = d;
       ok = d.some((x) => x.status === "ok");
     } else error = "VAPID não configurado";
@@ -194,10 +215,16 @@ export async function runDispatcher(now: Date, opts: { maxPushes: number; dryRun
     const p = prefs.get(n.profile_id)!;
     // a fila agendada (horário silencioso) pode ter estourado o limite nesse meio-tempo
     if (n.kind === "match") {
+      // revalida na hora de sair (flows §9): a pessoa pode ter desligado os avisos, e o limite pode ter estourado
+      if (p.enabled === false) {
+        await db().from("notifications").update({ status: "suppressed" }).eq("id", n.id);
+        continue;
+      }
       const c = await counters(n.profile_id, now);
-      const over = n.urgent ? c.urgentSentToday >= p.urgent_daily_limit : c.sentToday >= p.daily_limit;
+      const overDaily = p.daily_limit != null && c.sentToday >= p.daily_limit;
+      const over = overDaily || (n.urgent && c.urgentSentToday >= p.urgent_daily_limit);
       if (over) {
-        await db().from("notifications").update({ status: "grouped" }).eq("id", n.id);
+        await db().from("notifications").update({ status: "grouped", digest_due_at: digestDueAt(p, { kind: "instant" }, now).toISOString() }).eq("id", n.id);
         stats.regrouped++;
         continue;
       }
@@ -215,18 +242,23 @@ export async function runDispatcher(now: Date, opts: { maxPushes: number; dryRun
     const pending = must(
       await db()
         .from("notifications")
-        .select("id, title, created_at, match_id")
+        .select("id, title, created_at, match_id, digest_due_at")
         .eq("profile_id", prof.id)
         .eq("status", "grouped")
         .is("digest_id", null)
         .order("created_at"),
       "grouped",
-    ) as { id: string; title: string; created_at: string; match_id: string | null }[];
+    ) as { id: string; title: string; created_at: string; match_id: string | null; digest_due_at: string | null }[];
     if (!pending.length) continue;
+    if (p.enabled === false) continue; // fica no app; sai se a pessoa religar
+    // cada item sabe quando o seu resumo sai (frequência do monitoramento × da pessoa).
+    // Itens antigos sem data: regra anterior (próximo horário de resumo da pessoa).
     const last = await db().from("digests").select("sent_at").eq("profile_id", prof.id).not("sent_at", "is", null).order("sent_at", { ascending: false }).limit(1).maybeSingle();
     const anchor = last.data?.sent_at ? new Date(last.data.sent_at as string) : new Date(new Date(pending[0]!.created_at).getTime() - 1000);
-    const due = nextDigestAt(p, anchor);
-    if (due > now) continue;
+    const legacyDue = nextDigestAt(p, anchor);
+    const ready = pending.filter((x) => (x.digest_due_at ? new Date(x.digest_due_at) : legacyDue) <= now);
+    if (!ready.length) continue;
+    pending.splice(0, pending.length, ...ready);
     if (opts.dryRun) {
       log("info", "dry-run: resumo", { profile: prof.id, itens: pending.length });
       continue;

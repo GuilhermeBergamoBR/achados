@@ -16,8 +16,7 @@ import {
   parseCriteria,
   titleSimilarity,
   type Offer,
-  type PricePoint,
-} from "@achados/shared";
+  type PricePoint, CRITERIA_KINDS, type CriteriaKind } from "@achados/shared";
 import { db, getLimits, loadActiveWatches, must, type ProfileRow, type SourceHealthRow, type WatchRow } from "./db.ts";
 import { log, errMsg } from "./log.ts";
 import { ADAPTERS, adaptersForWatch } from "./sources/registry.ts";
@@ -332,6 +331,7 @@ export async function processOffers(collected: Collected[], watches: WatchRow[],
       sensitivity: w.sensitivity,
       thresholdAdjust: w.threshold_adjust,
       relevance,
+      criteriaKind: (CRITERIA_KINDS as string[]).includes(w.criteria_kind) ? (w.criteria_kind as CriteriaKind) : "common",
       now,
     });
     stats.evaluated++;
@@ -351,6 +351,7 @@ export async function processOffers(collected: Collected[], watches: WatchRow[],
             total_cost: res.total_cost,
             criteria_met: res.met,
             criteria_failed: res.failed,
+            criteria_results: res.criteriaResults,
             reason: res.reason,
             breakdown: { ...res.breakdown, refs, flags: res.flags, threshold: res.threshold, relevance, required_failed: res.requiredFailed, real_discount_pct: res.realDiscountPct, urgent_reason: res.urgentReason },
           },
@@ -403,6 +404,7 @@ export async function processOffers(collected: Collected[], watches: WatchRow[],
         urgent: res.urgent,
         score: res.score,
         threshold: res.threshold,
+        monitor: { frequency: w.frequency, interval_hours: w.interval_hours, daily_time: w.daily_time, daily_limit: w.daily_limit },
         title: `${res.urgent ? "⚡ " : ""}${shortTitle}`.slice(0, 80),
         body: `${c.offer.store ? `${c.offer.store} · ` : ""}${res.reason}`.replace(formatBRL(res.total_cost), `por ${formatBRL(res.total_cost)}`).slice(0, 240),
         image_url: c.offer.image_url ?? null,

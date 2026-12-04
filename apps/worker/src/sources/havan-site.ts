@@ -61,7 +61,7 @@ export const havanSite: SourceAdapter = {
   id: "havan_site",
   name: "Havan (site)",
   capabilities: {
-    categories: ["casa", "eletronicos", "outros", "cozinha", "eletroportateis", "eletrodomesticos", "cama-mesa-banho", "moveis-decoracao", "celulares", "informatica", "tv-audio"],
+    categories: ["casa", "eletronicos", "moda", "outros", "cozinha", "eletrodomesticos", "moveis", "limpeza-organizacao", "decoracao", "celulares", "computadores", "acessorios", "roupas", "calcados", "outros-itens"],
     criteria: ["max_total_price", "min_real_discount_pct", "below_lowest_seen", "store_pickup_marilia", "official_store_only", "min_interest_free_installments", "condition"],
     cost: {},
     minCadenceMinutes: 120,

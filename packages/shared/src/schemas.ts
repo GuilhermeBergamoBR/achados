@@ -56,6 +56,10 @@ export const Sensitivity = z.enum(["conservative", "balanced", "aggressive"]);
 export type Sensitivity = z.infer<typeof Sensitivity>;
 
 /** Campos de watches que o motor usa (espelha a tabela). */
+/** Frequência do monitoramento (design: imediato, resumo a cada N horas, diário, só urgentes). */
+export const WatchFrequency = z.enum(["instant", "interval", "daily", "urgent_only"]);
+export type WatchFrequency = z.infer<typeof WatchFrequency>;
+
 export const Watch = z.object({
   id: z.string().uuid(),
   household_id: z.string().uuid(),
@@ -81,6 +85,13 @@ export const Watch = z.object({
   paused_until: z.string().nullable(),
   cooldown_minutes: z.number().int().min(0).default(360),
   baseline_until: z.string().nullable(),
+  // contrato v2
+  description: z.string().nullable().default(null),
+  frequency: WatchFrequency.default("instant"),
+  interval_hours: z.union([z.literal(2), z.literal(4), z.literal(6), z.literal(12)]).nullable().default(null),
+  daily_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).nullable().default(null),
+  daily_limit: z.number().int().min(1).max(50).nullable().default(null),
+  archived_at: z.string().nullable().default(null),
 });
 export type Watch = z.infer<typeof Watch>;
 
@@ -95,8 +106,9 @@ export const NotificationPrefs = z.object({
   digest_every_hours: z.number().int().min(1).max(24).default(4),
   digest_time: hhmm.default("20:00"),
   quiet_start: hhmm.nullable().default("22:00"),
-  quiet_end: hhmm.nullable().default("07:00"),
-  daily_limit: z.number().int().min(0).max(100).default(12),
+  quiet_end: hhmm.nullable().default("08:00"),
+  /** null = sem limite. Conta mensagens despachadas (resumo = 1), urgentes incluídos. */
+  daily_limit: z.number().int().min(0).max(100).nullable().default(5),
   urgent_daily_limit: z.number().int().min(0).max(50).default(5),
   muted_category_ids: z.array(z.string().uuid()).default([]),
   watch_overrides: z
@@ -111,6 +123,13 @@ export const NotificationPrefs = z.object({
     .default({}),
   threshold_adjust: z.number().min(-15).max(15).default(0),
   telegram_chat_id: z.string().nullable().default(null),
+  // contrato v2
+  enabled: z.boolean().default(true),
+  quiet_enabled: z.boolean().default(true),
+  /** urgentes furam o horário silencioso só com opt-in (decisão 1) */
+  allow_urgent_in_quiet: z.boolean().default(false),
+  /** false = payload genérico na tela de bloqueio */
+  lockscreen_details: z.boolean().default(true),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
 

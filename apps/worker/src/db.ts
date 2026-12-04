@@ -49,6 +49,11 @@ export interface WatchRow {
   baseline_until: string | null;
   last_checked_at: string | null;
   next_due_at: string;
+  frequency: "instant" | "interval" | "daily" | "urgent_only";
+  interval_hours: number | null;
+  daily_time: string | null;
+  daily_limit: number | null;
+  archived_at: string | null;
   /** slugs da categoria e da subcategoria (preenchido pelo loader) */
   category_slugs: string[];
   criteria_kind: string;
@@ -110,7 +115,7 @@ export async function getLimits(): Promise<Limits> {
 /** Carrega monitoramentos ativos com o tipo de critério da categoria. */
 export async function loadActiveWatches(now: Date): Promise<WatchRow[]> {
   const [w, c] = await Promise.all([
-    db().from("watches").select("*").eq("active", true),
+    db().from("watches").select("*").eq("active", true).is("archived_at", null),
     db().from("categories").select("id, slug, criteria_kind, parent_id"),
   ]);
   const watches = must(w, "watches") as Omit<WatchRow, "category_slugs" | "criteria_kind">[];

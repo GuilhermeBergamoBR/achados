@@ -95,6 +95,15 @@ export function nextDigestAt(prefs: NotificationPrefs, after: Date, tz = DEFAULT
   return candidate;
 }
 
+/** Frequência configurada no monitoramento (contrato v2). */
+export interface MonitorFrequency {
+  frequency: "instant" | "interval" | "daily" | "urgent_only";
+  interval_hours?: number | null;
+  daily_time?: string | null;
+  /** máximo de avisos deste monitoramento por pessoa por dia; null = sem limite próprio */
+  daily_limit?: number | null;
+}
+
 export interface DispatchItem {
   urgent: boolean;
   categoryId?: string | null;
@@ -102,21 +111,73 @@ export interface DispatchItem {
   score: number;
   /** limiar do monitoramento usado na avaliação (score >= threshold passou) */
   threshold: number;
+  monitor?: MonitorFrequency;
 }
 
 export interface DispatchCounters {
-  /** pushes individuais já enviados hoje (dia local) */
+  /** mensagens despachadas hoje (dia local): individuais + urgentes + resumos (cada resumo conta 1) */
   sentToday: number;
   urgentSentToday: number;
+  /** avisos individuais deste monitoramento hoje (para o limite do monitoramento) */
+  watchSentToday?: number;
 }
 
 export type DispatchDecision =
   | { action: "send"; reason: string }
   | { action: "schedule"; at: Date; reason: string }
-  | { action: "digest"; reason: string }
+  | { action: "digest"; dueAt: Date; reason: string }
   | { action: "suppress"; reason: string };
 
-/** Decide o que fazer com UM achado para UMA pessoa. */
+/** Frequência efetiva (a mais restritiva entre a pessoa e o monitoramento). */
+export type EffectiveFrequency =
+  | { kind: "instant" }
+  | { kind: "interval"; hours: number }
+  | { kind: "daily"; time: string }
+  | { kind: "urgent_only" };
+
+const rank = (f: EffectiveFrequency) =>
+  f.kind === "instant" ? 0 : f.kind === "interval" ? 1 + f.hours / 100 : f.kind === "daily" ? 2 : 3;
+
+export function personalFrequency(prefs: NotificationPrefs, mode: NotifyMode = prefs.mode): EffectiveFrequency {
+  if (mode === "digest_hours") return { kind: "interval", hours: prefs.digest_every_hours };
+  if (mode === "digest_daily") return { kind: "daily", time: prefs.digest_time };
+  if (mode === "urgent_only") return { kind: "urgent_only" };
+  return { kind: "instant" };
+}
+
+export function monitorFrequency(m: MonitorFrequency | undefined, fallbackTime: string): EffectiveFrequency {
+  if (!m) return { kind: "instant" };
+  if (m.frequency === "interval") return { kind: "interval", hours: m.interval_hours ?? 4 };
+  if (m.frequency === "daily") return { kind: "daily", time: (m.daily_time ?? fallbackTime).slice(0, 5) };
+  if (m.frequency === "urgent_only") return { kind: "urgent_only" };
+  return { kind: "instant" };
+}
+
+/** A restrição mais estrita prevalece (flows §9). Empate em "diário": vale o horário da pessoa. */
+export function mostRestrictive(a: EffectiveFrequency, b: EffectiveFrequency): EffectiveFrequency {
+  if (rank(a) === rank(b)) return a;
+  return rank(a) > rank(b) ? a : b;
+}
+
+/** Preferências com o silêncio desligado quando a pessoa o desativou. */
+const quietOf = (prefs: NotificationPrefs) =>
+  prefs.quiet_enabled === false ? { ...prefs, quiet_start: null, quiet_end: null } : prefs;
+
+/** Quando sai o resumo de um item agrupado com esta frequência. */
+export function digestDueAt(prefs: NotificationPrefs, f: EffectiveFrequency, now: Date, tz = DEFAULT_TZ): Date {
+  const p = quietOf(prefs);
+  if (f.kind === "interval") return nextDigestAt({ ...p, mode: "digest_hours", digest_every_hours: f.hours }, now, tz);
+  if (f.kind === "daily") return nextDigestAt({ ...p, mode: "digest_daily", digest_time: f.time }, now, tz);
+  // excedente do limite (instantâneo): resumo diário no horário da pessoa
+  return nextDigestAt({ ...p, mode: "digest_daily" }, now, tz);
+}
+
+/**
+ * Decide o que fazer com UM achado para UMA pessoa (flows §9 e §12):
+ * notificações ligadas → silenciado → limiar pessoal → urgente → frequência efetiva → limites → silêncio.
+ * Urgente: ignora a frequência (pode expirar antes do resumo), mas respeita o limite diário e só fura
+ * o horário silencioso com opt-in (allow_urgent_in_quiet).
+ */
 export function decideDelivery(
   prefs: NotificationPrefs,
   item: DispatchItem,
@@ -124,6 +185,7 @@ export function decideDelivery(
   now: Date,
   tz = DEFAULT_TZ,
 ): DispatchDecision {
+  if (prefs.enabled === false) return { action: "suppress", reason: "notificações desligadas" };
   const ov = item.watchId ? prefs.watch_overrides[item.watchId] : undefined;
   if (ov?.muted) return { action: "suppress", reason: "monitoramento silenciado" };
   if (item.categoryId && prefs.muted_category_ids.includes(item.categoryId))
@@ -134,19 +196,31 @@ export function decideDelivery(
   if (!item.urgent && item.score < item.threshold + personal)
     return { action: "suppress", reason: "abaixo do limiar pessoal" };
 
+  const q = quietOf(prefs);
+  const quiet = inQuietHours(q, now, tz);
+  const overDaily = prefs.daily_limit != null && counters.sentToday >= prefs.daily_limit;
+  const eff = mostRestrictive(personalFrequency(prefs, ov?.mode ?? prefs.mode), monitorFrequency(item.monitor, prefs.digest_time));
+
   if (item.urgent) {
-    if (counters.urgentSentToday < prefs.urgent_daily_limit) return { action: "send", reason: "urgente" };
-    return { action: "digest", reason: "limite diário de urgentes" };
+    if (overDaily || counters.urgentSentToday >= prefs.urgent_daily_limit)
+      return { action: "digest", dueAt: digestDueAt(prefs, eff.kind === "urgent_only" ? { kind: "instant" } : eff, now, tz), reason: "limite diário" };
+    if (quiet && !prefs.allow_urgent_in_quiet) return { action: "schedule", at: quietEndsAt(q, now, tz), reason: "horário silencioso (urgente sem exceção)" };
+    return { action: "send", reason: "urgente" };
   }
 
-  const mode: NotifyMode = ov?.mode ?? prefs.mode;
-  if (mode === "urgent_only") return { action: "suppress", reason: "só urgentes" };
-  if (mode === "digest_hours" || mode === "digest_daily") return { action: "digest", reason: "modo resumo" };
+  if (eff.kind === "urgent_only") return { action: "suppress", reason: "só urgentes" };
+  if (eff.kind === "interval" || eff.kind === "daily") return { action: "digest", dueAt: digestDueAt(prefs, eff, now, tz), reason: "resumo" };
 
-  if (counters.sentToday >= prefs.daily_limit) return { action: "digest", reason: "limite diário" };
-  if (inQuietHours(prefs, now, tz)) return { action: "schedule", at: quietEndsAt(prefs, now, tz), reason: "horário silencioso" };
+  const monitorLimit = item.monitor?.daily_limit;
+  if (monitorLimit != null && (counters.watchSentToday ?? 0) >= monitorLimit)
+    return { action: "digest", dueAt: digestDueAt(prefs, eff, now, tz), reason: "limite do monitoramento" };
+  if (overDaily) return { action: "digest", dueAt: digestDueAt(prefs, eff, now, tz), reason: "limite diário" };
+  if (quiet) return { action: "schedule", at: quietEndsAt(q, now, tz), reason: "horário silencioso" };
   return { action: "send", reason: "instantâneo" };
 }
+
+/** Payload da tela de bloqueio quando a pessoa desligou os detalhes (screens §11). */
+export const PRIVATE_PUSH_TEXT = { title: "Você tem um novo achado", body: "Abra o Achados para ver os detalhes." } as const;
 
 /** Texto da notificação de resumo. */
 export function digestText(count: number, topTitles: string[]): { title: string; body: string } {

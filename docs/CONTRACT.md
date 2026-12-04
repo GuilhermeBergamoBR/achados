@@ -3,7 +3,7 @@
 Fonte da verdade para a **parte 2** (PWA em `apps/web`). Tudo o que o frontend lê, escreve ou recebe está aqui.
 Mudou o banco ou o `packages/shared`? Atualize este arquivo no mesmo commit. O teste `apps/worker/test/contract.test.ts` quebra se Zod e banco divergirem.
 
-- Versão do contrato: **1** (Fase 1)
+- Versão do contrato: **2** (PWA do design)
 - Banco: Supabase (Postgres 15+), schema `public`. Auth: Supabase Auth (e-mail).
 - Fuso da casa: `America/Sao_Paulo`. Todos os `timestamptz` saem em UTC (ISO 8601).
 - Dinheiro: `numeric(12,2)` em BRL. O PostgREST devolve numeric como **string** em alguns casos: converta com `Number()`.
@@ -92,6 +92,12 @@ Legenda: **R** = leitura via RLS · **W** = escrita via RLS · **RPC** = só por
 | `active`, `paused_until` | | pausar até uma data |
 | `baseline_until` | timestamptz | preenchido automaticamente (+24h). É a partida a frio: o monitoramento forma a linha de base sem alertar (exceto urgentes). |
 | `last_checked_at`, `next_due_at` | | controlados pelo worker |
+| `description` | text? | v2. Texto livre que a pessoa escreveu no assistente. |
+| `frequency` | text | v2. `instant` / `interval` / `daily` / `urgent_only`. Combina com a frequência da pessoa: **vale a mais restritiva** (`decideDelivery`). |
+| `interval_hours` | 2/4/6/12? | v2. Para `interval`. |
+| `daily_time` | time? | v2. Para `daily` (vazio = horário de resumo da pessoa). |
+| `daily_limit` | int? | v2. Máximo de avisos individuais deste monitoramento por pessoa por dia; o excedente vai para o resumo. |
+| `archived_at` | timestamptz? | v2. Arquivado: o worker ignora, os achados ficam no histórico. |
 
 ### 3.1 Critérios: formulário gerado do schema
 ```ts
@@ -139,6 +145,16 @@ Tipos (`categories.criteria_kind`):
 ```
 Rótulos pt-BR dos critérios: `CRITERION_LABEL` em `@achados/shared`.
 
+v2: `criteria_results` (jsonb), gerado por `buildCriteriaResults` em `@achados/shared`. Obrigatórios primeiro:
+```jsonc
+[{ "key": "max_total_price", "label": "Preço máximo total", "expected": "R$ 350", "observed": "R$ 289,90",
+   "result": "passed" | "failed" | "unknown" | "unsupported" | "not_applicable", "required": true }]
+```
+`unsupported` = critério definido que o motor ainda não avalia (nunca conta como cumprido).
+
+### `match_feedback` (v2, pessoal)
+`match_id`, `profile_id`, `value` (`like` / `dislike` / `null`), `less_reason` (`not_interested` / `still_expensive` / `other_brand` / `other_stores` / `too_similar`). Leitura só do próprio; escrita via `set_match_feedback`.
+
 ---
 
 ## 5. Preferências de notificação (`notification_prefs`, 1 por perfil)
@@ -148,15 +164,21 @@ Rótulos pt-BR dos critérios: `CRITERION_LABEL` em `@achados/shared`.
 | `mode` | `instant` | `instant` / `digest_hours` / `digest_daily` / `urgent_only` |
 | `digest_every_hours` | 4 | resumos alinhados à meia-noite (0h, 4h, 8h…), pulando o horário silencioso |
 | `digest_time` | `20:00` | resumo diário; também recebe o excedente do limite diário no modo instantâneo |
-| `quiet_start` / `quiet_end` | `22:00` / `07:00` | `null` desliga. No silêncio, a fila sai no fim da janela. |
-| `daily_limit` | 12 | pushes individuais por dia; o excedente vai para o resumo |
-| `urgent_daily_limit` | 5 | urgentes ignoram resumo e silêncio, mas respeitam este limite absoluto |
+| `enabled` | `true` | v2. Desligado = achados só no app (nada é enviado). |
+| `quiet_enabled` | `true` | v2. Liga/desliga a janela sem perder os horários. |
+| `quiet_start` / `quiet_end` | `22:00` / `08:00` | No silêncio, a fila sai no fim da janela. |
+| `allow_urgent_in_quiet` | `false` | v2 (decisão 1). Só com opt-in um urgente fura o silêncio. |
+| `lockscreen_details` | `true` | v2. `false` = push genérico ("Você tem um novo achado"), sem imagem. |
+| `daily_limit` | 5 | v2: `null` = sem limite. Conta **mensagens despachadas** no dia (individuais, urgentes e resumos; cada resumo = 1). O excedente vai para o resumo. |
+| `urgent_daily_limit` | 5 | urgentes ignoram a frequência, mas respeitam este limite e o diário |
 | `muted_category_ids` | `[]` | |
 | `watch_overrides` | `{}` | `{ "<watch_id>": { "mode"?, "muted"?, "threshold_adjust"? } }`. O `threshold_adjust` é ajustado pelo feedback (±15). |
 | `threshold_adjust` | 0 | ajuste pessoal global |
 | `telegram_chat_id` | `null` | fallback opcional (desligado se `null`) |
 
-Regras puras e testadas: `decideDelivery`, `inQuietHours`, `nextDigestAt` em `@achados/shared` (o PWA pode usá-las para pré-visualizar).
+Cada item agrupado tem `notifications.digest_due_at` (v2): o resumo sai quando o primeiro item vence.
+
+Regras puras e testadas: `decideDelivery`, `digestDueAt`, `mostRestrictive`, `inQuietHours`, `nextDigestAt` em `@achados/shared` (o PWA pode usá-las para pré-visualizar).
 
 ---
 
@@ -176,7 +198,15 @@ Todas respeitam a RLS (`security_invoker`) salvo indicação.
 | `mark_notification_opened(p_notification_id uuid)` | rpc (definer) | chamar ao abrir o deep link com `?n=` |
 | `register_push_subscription(p_endpoint, p_p256dh, p_auth, p_platform?, p_nickname?, p_user_agent?)` | rpc (definer) | upsert por `endpoint` para o perfil logado → `uuid` |
 | `pair_push_subscription(p_code, p_endpoint, p_p256dh, p_auth, p_platform?, p_nickname?, p_user_agent?)` | rpc (anon) | só para a página de teste da Fase 1 (código de uso único, 2h) |
-| `accept_invite(p_code text)` | rpc (definer) | vincula o usuário logado ao perfil do convite → `profile_id` |
+| `accept_invite(p_code text)` | rpc (definer) | vincula o usuário logado ao perfil do convite → `profile_id`. v2: o e-mail logado precisa ser o convidado (`WRONG_EMAIL`). |
+| `bootstrap_household(p_name?)` | rpc (definer) | v2. Primeiro login: assume o perfil admin livre, só para e-mails em `app_config.allowed_emails` (`NOT_ALLOWED`). Idempotente → `profile_id`. |
+| `create_invite(p_email)` / `cancel_invite()` | rpc (definer) | v2. Até 2 membros (`HOUSEHOLD_FULL`). Devolve o código do link `/convite/[code]`. Pendente visível em `v_pending_invite`. |
+| `partner_device_count()` | rpc (definer) | v2. Só a contagem de aparelhos da outra pessoa. |
+| `mark_all_notifications_read()` | rpc (definer) | v2 → quantas marcou. |
+| `set_match_feedback(p_match_id, p_value, p_less_reason?)` | rpc (definer) | v2. 👍 −1, 👎 +2, "menos disso" +5 no limiar pessoal do monitoramento; trocar/limpar desfaz o anterior. |
+| `mute_watch_for_me(p_watch_id, p_muted)` | rpc (definer) | v2. `watch_overrides.<id>.muted` só da pessoa. |
+| `delete_category(p_id, p_move_to?)` | rpc | v2. Com monitoramentos dependentes exige `p_move_to` (hint `HAS_DEPENDENTS`) e move antes de excluir. |
+| `request_source_check(p_source)` | rpc (definer) | v2. "Verificar novamente": no máximo 1 a cada 5 min por fonte (`RATE_LIMITED`). |
 | `request_site_test(p_url text, p_site_id uuid?)` | rpc (definer) | cria `site_tests` e dispara o workflow (§8) → `uuid`. Limite: 10 testes por hora por casa. |
 
 Realtime: habilite no PWA para `notifications` (filtro `profile_id=eq.<meu>`), `site_tests` (por `id`) e `matches` (por `household_id`), se quiser atualização ao vivo.
@@ -231,6 +261,7 @@ Helpers: `DeepLinks.match()`, `DeepLinks.digest()` etc. em `@achados/shared`.
 3. O worker roda o adaptador e atualiza a linha:
    ```jsonc
    { "status": "ok" | "partial" | "failed",
+     "stage": "validating_url" | "connecting" | "detecting_offers" | "building_preview" | "complete" | "failed",   // v2
      "preview": [ /* até 5 OfferInput normalizadas */ ],
      "fields_found": ["price", "list_price", "image_url", "rating", …],
      "criteria_supported": ["max_total_price", "free_shipping", …],
@@ -238,7 +269,7 @@ Helpers: `DeepLinks.match()`, `DeepLinks.digest()` etc. em `@achados/shared`.
    ```
 4. O PWA acompanha via Realtime (ou polling de 3 s) até `finished_at`.
 
-> Fase 1: o workflow existe e responde `failed` com "Adaptador genérico chega na Fase 3."
+> Hoje o workflow existe e responde `failed` com "Ainda não conseguimos testar sites novos." (adaptador genérico: fase 3 do motor).
 
 ---
 
@@ -255,11 +286,14 @@ Helpers: `DeepLinks.match()`, `DeepLinks.digest()` etc. em `@achados/shared`.
 | `travelpayouts`, `serpapi_flights`, `melhores_destinos` | passagens | 2 |
 | `serpapi_hotels`, `generic`, `ifood` | pacotes, genérico, delivery | 3 |
 
+v2: o seed de `sites` reflete o estado **real**. Só Promobit e Havan estão ativos; os demais aparecem como `unavailable` com motivo até a fase do motor que os implementa.
+
 A lista exibida ao usuário vem de `sites` (com `support_status`, `status_reason` e `alternative`).
 
 ---
 
 ## 10. Changelog
+- **v2 (2026-12-04)**: contrato do PWA do design. Categorias por casa (8 raízes do design, ícones Lucide, `delete_category`); frequência, limite e arquivamento por monitoramento; preferências `enabled`/`quiet_enabled`/`allow_urgent_in_quiet`/`lockscreen_details`, padrões 5/dia e silêncio 22–08, limite contando resumos; `matches.criteria_results`; `match_feedback`; `digest_due_at` por item; convites com e-mail e limite de 2; `site_tests.stage`; catálogo de fontes com o estado real.
 - **v1.2 (2026-12-04)**: novos critérios pedidos pelo design (B13): `preferred_brands`, `avoid_brands`, `infants`, `carry_on_bag`, `max_price_per_person` (substitui `budget_total` como obrigatório padrão de viagens), `city`, `max_order_total`. Grupos dos metadados renomeados para as seções do design. O motor ainda não avalia os novos campos (contrato v2, inc. 6); ele os guarda e ignora.
 - **v1.1 (2026-12-03)**: deep links alinhados ao `design/flows.md` (`/achados/:id`, `/resumos/:id`, `/ajustes/saude`, `/monitores/:id/editar`).
 - **v1 (2026-12-03)**: schema inicial, RLS, views/RPCs, payload do push, deep links, fluxo de teste de site.

@@ -102,7 +102,7 @@ const commands: Record<string, (a: Record<string, string | boolean>) => Promise<
     const [owner] = await findProfile("all");
     if (!owner) throw new Error("sem perfis");
     const slug = String(a.category ?? "casa");
-    const cat = must(await db().from("categories").select("id, parent_id").eq("slug", slug).is("household_id", null).single(), "categoria") as { id: string; parent_id: string | null };
+    const cat = must(await db().from("categories").select("id, parent_id").eq("slug", slug).eq("household_id", owner.household_id).single(), "categoria") as { id: string; parent_id: string | null };
     const criteria: Record<string, unknown> = {};
     if (a.max) criteria.max_total_price = Number(a.max);
     const row = {
@@ -151,7 +151,7 @@ const commands: Record<string, (a: Record<string, string | boolean>) => Promise<
     // Fase 3: adaptador genérico. Por enquanto registra o pedido como não suportado.
     await db()
       .from("site_tests")
-      .update({ status: "failed", error: "Adaptador genérico chega na Fase 3.", finished_at: new Date().toISOString() })
+      .update({ status: "failed", stage: "failed", error: "Ainda não conseguimos testar sites novos.", finished_at: new Date().toISOString() })
       .eq("id", id);
   },
 

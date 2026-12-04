@@ -4,6 +4,8 @@
  */
 import { formatBRL, totalCost } from "./normalize.ts";
 import type { Sensitivity } from "./schemas.ts";
+import type { CriteriaKind } from "./criteria/index.ts";
+import { buildCriteriaResults, type CriterionResultItem } from "./criteria-results.ts";
 
 export interface PricePoint {
   price: number;
@@ -102,6 +104,8 @@ export interface EvalInput {
   thresholdAdjust?: number;
   /** 0..1, da checagem de consulta */
   relevance?: number;
+  /** tipo de critério do monitoramento (para os rótulos do resultado por critério) */
+  criteriaKind?: CriteriaKind;
   now: Date;
 }
 
@@ -119,6 +123,8 @@ export interface EvalResult {
   flags: string[];
   breakdown: Record<string, number>;
   realDiscountPct: number | null;
+  /** contrato v2 (B6): esperado × observado por critério */
+  criteriaResults: CriterionResultItem[];
 }
 
 export const BASE_THRESHOLD: Record<Sensitivity, number> = {
@@ -322,6 +328,14 @@ export function evaluateOffer(input: EvalInput): EvalResult {
     flags,
     breakdown: Object.fromEntries(Object.entries(bd).map(([k, v]) => [k, Math.round(v * 10) / 10])),
     realDiscountPct: realPct == null ? null : Math.round(realPct * 1000) / 10,
+    criteriaResults: buildCriteriaResults({
+      kind: input.criteriaKind ?? "common",
+      criteria,
+      checks,
+      offer,
+      total,
+      realDiscountPct: realPct == null ? null : Math.round(realPct * 1000) / 10,
+    }),
   };
 }
 
