@@ -9,6 +9,7 @@ import { OfflineError, NotFoundError, ServiceError } from "@/services/types";
 
 /** Versão do cache persistido: mude quando o formato dos dados mudar (o cache antigo é descartado). */
 export const CACHE_BUSTER = "achados-cache-v1";
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
 function makeClient() {
   return new QueryClient({
@@ -31,7 +32,13 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   const [persister] = useState(() =>
     typeof window === "undefined"
       ? undefined
-      : createSyncStoragePersister({ storage: window.localStorage, key: "achados-query-cache", throttleTime: 1000 }),
+      : createSyncStoragePersister({
+          storage: window.localStorage,
+          key: "achados-query-cache",
+          throttleTime: 1000,
+          // JSON perde o tipo Date: revive datas ISO ao ler o cache (offline)
+          deserialize: (raw) => JSON.parse(raw, (_k, v) => (typeof v === "string" && ISO_DATE.test(v) ? new Date(v) : v)),
+        }),
   );
   const sim = useSimulation();
 
@@ -46,6 +53,8 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   return (
     <PersistQueryClientProvider
       client={client}
+      // cache restaurado aparece na hora, mas é revalidado em seguida (o que foi salvo no servidor vence)
+      onSuccess={() => client.invalidateQueries()}
       persistOptions={{
         persister,
         buster: CACHE_BUSTER,

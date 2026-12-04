@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { Main } from "@/components/layout/app-shell";
-import { Placeholder } from "@/components/layout/placeholder";
-import { AppHeader } from "@/components/patterns/app-header";
+import { Suspense } from "react";
+import { FeedView } from "./feed-view";
 
 export const metadata: Metadata = { title: { absolute: "Achados" } };
 
-export default function Page() {
+export default function FeedPage() {
+  // useSearchParams (filtros na URL) exige Suspense no App Router
   return (
-    <>
-      <AppHeader title="Achados" variant="root" />
-      <Main>
-        <Placeholder increment={3} what="O feed de achados" />
-      </Main>
-    </>
+    <Suspense>
+      <FeedView />
+    </Suspense>
   );
 }

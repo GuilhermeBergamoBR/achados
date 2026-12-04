@@ -38,7 +38,7 @@ export function SimulationSection() {
           <QueryView
             query={monitors}
             skeleton={
-              <div className="flex flex-col gap-2" aria-label="Carregando monitoramentos">
+              <div role="status" className="flex flex-col gap-2" aria-label="Carregando monitoramentos">
                 <Skeleton height={20} width="70%" />
                 <Skeleton height={20} width="55%" />
                 <Skeleton height={20} width="62%" />
