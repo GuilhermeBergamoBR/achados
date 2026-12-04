@@ -38,5 +38,6 @@
 - Comandos: `pnpm --filter @achados/web dev | build | test | e2e`. E2E roda contra o build (`next start`, porta 3100) nos perfis iPhone, Pixel e 360px, com axe (WCAG 2.2 AA) em claro e escuro.
 - Páginas ainda não implementadas usam `<Placeholder increment={n} />`. Nunca simule funcionalidade que não existe.
 - Dados: `NEXT_PUBLIC_DATA_SOURCE=supabase` só na produção da Vercel; local, CI e prévias usam o mock. Serviços reais em `src/services/supabase` (mapeamento puro em `mappers.ts`). Integração real (opt-in, cria e apaga uma casa temporária): `INTEGRATION=1 NEXT_PUBLIC_SUPABASE_URL=… NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=… SUPABASE_SECRET_KEY=… pnpm --filter @achados/web exec vitest run test/supabase.integration.test.ts`.
+- E2E de produção (opt-in, casa temporária, sessão real, apaga tudo): mesmas variáveis + `E2E_BASE_URL=https://achados-rho.vercel.app pnpm --filter @achados/web e2e producao --project=pixel`.
 - Rotas do servidor em `src/app/api/*` agem como a pessoa (`asUser`, RLS vale); a chave secreta (`admin()`) só para passagem de sessão e custo da IA.
 - PostgREST roda com `pg_safeupdate`: `delete`/`update` sem `where` falham quando a função é chamada pela API (pelo SQL direto passam). Use `where true` em tabelas temporárias.
