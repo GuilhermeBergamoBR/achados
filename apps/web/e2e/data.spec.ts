@@ -38,7 +38,9 @@ test.describe("dados de demonstração e estados", () => {
     // o cache é gravado no aparelho com throttle: espera ele existir de fato
     await page.waitForFunction(() => (localStorage.getItem("achados-query-cache") ?? "").includes("Panelas para casa"), null, { timeout: 15_000 });
     await page.goto("/dev/ui?estado=offline");
-    await expect(page.getByText("Você está offline.")).toBeVisible();
-    await expect(page.getByText("Panelas para casa")).toBeVisible();
+    // o catálogo também tem um banner de demonstração: olha só a seção da prévia de dados
+    const preview = page.locator("section", { has: page.getByRole("heading", { name: "Simulação de estados" }) });
+    await expect(preview.getByText("Você está offline.")).toBeVisible();
+    await expect(preview.getByText("Panelas para casa")).toBeVisible();
   });
 });
