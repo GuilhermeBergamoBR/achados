@@ -72,6 +72,7 @@ test.describe("assistente de criação", () => {
     await cont(page).click();
 
     // etapa 3: validação e interpretação por regras (sem IA)
+    await expect(page.getByText("Etapa 3 de 7 · Busca")).toBeVisible();
     await cont(page).click();
     await expect(page.getByText("Preencha o nome do monitoramento.").first()).toBeVisible();
     await page.getByLabel("Nome do monitoramento").fill("Air fryer grande");
