@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { Main } from "@/components/layout/app-shell";
-import { Placeholder } from "@/components/layout/placeholder";
-import { AppHeader } from "@/components/patterns/app-header";
+import { Suspense } from "react";
+import { WizardView } from "../../wizard-view";
 
 export const metadata: Metadata = { title: "Editar monitoramento" };
 
-export default function Page() {
+export default async function EditMonitorPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   return (
-    <>
-      <AppHeader title="Editar monitoramento" variant="wizard" backKind="close" backHref="/monitores" />
-      <Main>
-        <Placeholder increment={4} what="A edição de monitoramentos" />
-      </Main>
-    </>
+    <Suspense>
+      <WizardView monitorId={id} />
+    </Suspense>
   );
 }

@@ -104,11 +104,11 @@ Tipos (`categories.criteria_kind`):
 
 | kind | Usado em | Campos principais |
 |---|---|---|
-| `common` | Casa, Eletrônicos, Outros | `max_total_price`, `min_real_discount_pct`, `below_lowest_seen`, `free_shipping`, `max_delivery_days`, `store_pickup_marilia`, `min_rating`, `min_reviews`, `official_store_only`, `condition` (`new`/`used`/`any`), `require_coupon`, `require_cashback`, `min_interest_free_installments`, `required[]` |
-| `flight` | Passagens aéreas | `origins` (padrão `["GRU","CGH"]`; VCP opcional), `destinations`, `round_trip`, `date_mode` (`fixed`/`flexible`), `depart_date`, `return_date`, `window_start`, `window_end`, `nights_min`, `nights_max`, `adults` (2), `children`, `cabin`, `max_stops`, `max_duration_hours`, `max_layover_hours`, `checked_bag`, `airlines_include/exclude`, `budget_total`, `required[]` |
+| `common` | Casa, Eletrônicos, Outros | `preferred_brands[]` (preferência), `avoid_brands[]`, `max_total_price`, `min_real_discount_pct`, `below_lowest_seen`, `free_shipping`, `max_delivery_days`, `store_pickup_marilia`, `min_rating`, `min_reviews`, `official_store_only`, `condition` (`new`/`used`/`any`), `require_coupon`, `require_cashback`, `min_interest_free_installments`, `required[]` |
+| `flight` | Passagens aéreas | `origins` (padrão `["GRU","CGH"]`; VCP opcional), `destinations`, `round_trip`, `date_mode` (`fixed`/`flexible`), `depart_date`, `return_date`, `window_start`, `window_end`, `nights_min`, `nights_max`, `adults` (2), `children`, `infants`, `cabin`, `carry_on_bag`, `max_price_per_person` (padrão obrigatório), `max_stops`, `max_duration_hours`, `max_layover_hours`, `checked_bag`, `airlines_include/exclude`, `budget_total`, `required[]` |
 | `package` | Pacotes | tudo de `flight` + `min_stars`, `board` (`room_only`…`all_inclusive`), `min_hotel_rating`, `compare_diy` |
 | `hotel` | Hotéis | `destination`, `checkin`, `checkout`, `adults`, `min_stars`, `board`, `min_hotel_rating`, `max_price_per_night`, `required[]` |
-| `delivery` | Delivery | `cep` (17500-000), `cuisines[]`, `restaurants[]`, `free_delivery`, `min_discount_pct`, `max_min_order`, `max_delivery_minutes`, `min_restaurant_rating`, `required[]` |
+| `delivery` | Delivery | `city`, `cep` (17500-000), `max_order_total`, `cuisines[]`, `restaurants[]`, `free_delivery`, `min_discount_pct`, `max_min_order`, `max_delivery_minutes`, `min_restaurant_rating`, `required[]` |
 | `grocery` | Mercado | = `common` |
 
 `required[]` lista as chaves que funcionam como **filtro** (reprovam a oferta). As demais só pesam no score. Marcas e termos excluídos ficam nas colunas do monitoramento e sempre filtram.
@@ -260,5 +260,6 @@ A lista exibida ao usuário vem de `sites` (com `support_status`, `status_reason
 ---
 
 ## 10. Changelog
+- **v1.2 (2026-12-04)**: novos critérios pedidos pelo design (B13): `preferred_brands`, `avoid_brands`, `infants`, `carry_on_bag`, `max_price_per_person` (substitui `budget_total` como obrigatório padrão de viagens), `city`, `max_order_total`. Grupos dos metadados renomeados para as seções do design. O motor ainda não avalia os novos campos (contrato v2, inc. 6); ele os guarda e ignora.
 - **v1.1 (2026-12-03)**: deep links alinhados ao `design/flows.md` (`/achados/:id`, `/resumos/:id`, `/ajustes/saude`, `/monitores/:id/editar`).
 - **v1 (2026-12-03)**: schema inicial, RLS, views/RPCs, payload do push, deep links, fluxo de teste de site.

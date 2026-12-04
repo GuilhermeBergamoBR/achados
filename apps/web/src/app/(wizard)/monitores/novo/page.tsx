@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { Main } from "@/components/layout/app-shell";
-import { Placeholder } from "@/components/layout/placeholder";
-import { AppHeader } from "@/components/patterns/app-header";
+import { Suspense } from "react";
+import { WizardView } from "../wizard-view";
 
 export const metadata: Metadata = { title: "Novo monitoramento" };
 
-export default function Page() {
+export default function NewMonitorPage() {
   return (
-    <>
-      <AppHeader title="Novo monitoramento" variant="wizard" backKind="close" backHref="/monitores" />
-      <Main>
-        <Placeholder increment={4} what="O assistente de criação" />
-      </Main>
-    </>
+    <Suspense>
+      <WizardView monitorId={null} />
+    </Suspense>
   );
 }
