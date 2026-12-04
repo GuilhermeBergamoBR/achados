@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import "@/styles/globals.css";
+import { ServiceWorker } from "@/components/layout/sw-register";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { SimulationBanner } from "@/components/layout/simulation-banner";
 import { ToastProvider } from "@/components/patterns/toast";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
+        <ServiceWorker>
         <ThemeProvider>
           <ServicesProvider>
             <QueryProvider>
@@ -53,6 +55,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </QueryProvider>
           </ServicesProvider>
         </ThemeProvider>
+        </ServiceWorker>
       </body>
     </html>
   );

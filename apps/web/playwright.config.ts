@@ -14,6 +14,8 @@ export default defineConfig({
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",
+    // o service worker (cache) é testado à parte; nos fluxos ele só atrapalharia o isolamento
+    serviceWorkers: "block",
   },
   projects: [
     // Chromium com o perfil do iPhone (o WebKit real é validado no aparelho; aqui garantimos layout e a11y)

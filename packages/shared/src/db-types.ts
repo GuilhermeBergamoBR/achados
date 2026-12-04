@@ -245,6 +245,31 @@ export type Database = {
         }
         Relationships: []
       }
+      login_transfers: {
+        Row: {
+          code_hash: string
+          created_at: string
+          expires_at: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash: string
+          created_at?: string
+          expires_at?: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       match_feedback: {
         Row: {
           less_reason: string | null
@@ -1598,11 +1623,19 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { p_code: string }; Returns: string }
-      bootstrap_household: { Args: { p_name?: string }; Returns: string }
+      bootstrap_household: {
+        Args: { p_code?: string; p_name?: string }
+        Returns: string
+      }
       cancel_invite: { Args: Record<PropertyKey, never>; Returns: undefined }
       cleanup_old_rows: { Args: Record<PropertyKey, never>; Returns: undefined }
+      consume_login_transfer: { Args: { p_code: string }; Returns: string }
       copy_category_tree: { Args: { p_household: string }; Returns: undefined }
       create_invite: { Args: { p_email: string }; Returns: string }
+      create_login_transfer: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       current_household_id: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -1617,6 +1650,7 @@ export type Database = {
         Returns: number
       }
       get_digest: { Args: { p_digest_id: string }; Returns: Json }
+      get_invite: { Args: { p_code: string }; Returns: Json }
       get_offer_detail: { Args: { p_offer_id: string }; Returns: Json }
       get_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       mark_all_notifications_read: {

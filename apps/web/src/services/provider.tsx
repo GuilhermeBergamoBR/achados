@@ -1,18 +1,18 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { dataSource } from "@/lib/supabase/client";
 import { createMockServices } from "./mock/mock-services";
+import { createSupabaseServices } from "./supabase/supabase-services";
 import { readSimulation, syncSimulationFromUrl, type SimulationState } from "./simulation";
 import type { Services } from "./types";
 
 /**
- * Escolhe a implementação dos serviços. Hoje: mock (dados ilustrativos).
- * NEXT_PUBLIC_DATA_SOURCE=supabase entra no inc. 7.
+ * Escolhe a implementação dos serviços: Supabase em produção (NEXT_PUBLIC_DATA_SOURCE=supabase),
+ * mock com dados ilustrativos em desenvolvimento, CI e prévias.
  */
 function createServices(): Services {
-  const source = process.env.NEXT_PUBLIC_DATA_SOURCE ?? "mock";
-  if (source !== "mock") throw new Error(`Fonte de dados "${source}" ainda não implementada (inc. 7).`);
-  return createMockServices();
+  return dataSource() === "supabase" ? createSupabaseServices() : createMockServices();
 }
 
 const ServicesContext = createContext<Services | null>(null);

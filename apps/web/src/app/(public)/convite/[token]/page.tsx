@@ -1,17 +1,9 @@
 import type { Metadata } from "next";
-import { Main } from "@/components/layout/app-shell";
-import { Placeholder } from "@/components/layout/placeholder";
-import { AppHeader } from "@/components/patterns/app-header";
+import { InviteView } from "./invite-view";
 
 export const metadata: Metadata = { title: "Convite" };
 
-export default function Page() {
-  return (
-    <>
-      <AppHeader title="Convite" variant="detail" />
-      <Main>
-        <Placeholder increment={7} what="O aceite de convite" />
-      </Main>
-    </>
-  );
+export default async function Page({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  return <InviteView token={decodeURIComponent(token)} />;
 }

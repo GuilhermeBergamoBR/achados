@@ -2,7 +2,7 @@
 
 import { CalendarClock, EllipsisVertical, ExternalLink, Info, Pencil, PauseCircle, SearchX, Share2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CategoryIcon, PersonaBadge } from "@/components/domain/badges";
 import { CriterionChecklist, StoreComparison } from "@/components/domain/criteria-and-stores";
 import { FeedbackActions } from "@/components/domain/feedback-actions";
@@ -20,7 +20,8 @@ import { useToast } from "@/components/patterns/toast";
 import { Button, buttonVariants } from "@/components/primitives/button";
 import { IconButton } from "@/components/primitives/icon-button";
 import { Skeleton } from "@/components/primitives/skeleton";
-import { useMarkOpened, useMonitorMutations, useOffer, useSession } from "@/data/hooks";
+import { useMarkOpened, useMonitorMutations, useOffer, useSession, useSetFeedback } from "@/data/hooks";
+import type { FeedbackValue } from "@/domain/types";
 import { useOnline } from "@/data/online";
 import { partnerOf } from "@/domain/household";
 import { announcedDiscountLabel } from "@/domain/offers";
@@ -51,8 +52,10 @@ function DetailSkeleton() {
   );
 }
 
-export function OfferDetailView({ id }: { id: string }) {
+export function OfferDetailView({ id, feedbackFromPush = null }: { id: string; feedbackFromPush?: FeedbackValue | null }) {
   const offer = useOffer(id);
+  const pushFeedback = useSetFeedback(id);
+  const appliedPush = useRef(false);
   const session = useSession();
   const markOpened = useMarkOpened();
   const { setPaused } = useMonitorMutations();
@@ -66,6 +69,14 @@ export function OfferDetailView({ id }: { id: string }) {
   useEffect(() => {
     if (offer.data?.unread) markOpened.mutate(id);
   }, [offer.data?.unread, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // feedback dado pelos botões da notificação: aplica uma vez e limpa a URL
+  useEffect(() => {
+    if (!feedbackFromPush || !offer.data || appliedPush.current) return;
+    appliedPush.current = true;
+    if (offer.data.myFeedback !== feedbackFromPush) pushFeedback.mutate(feedbackFromPush, { onSuccess: () => toast({ message: "Obrigado! Vamos considerar sua avaliação.", variant: "success" }) });
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [feedbackFromPush, offer.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const share = async () => {
     setMenuOpen(false);

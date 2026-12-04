@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/patterns/overlays";
 import { Button } from "@/components/primitives/button";
 import { Skeleton } from "@/components/primitives/skeleton";
 import { useSession } from "@/data/hooks";
+import { signOut } from "@/lib/auth";
 import { clearPrivateData } from "@/lib/private-data";
 
 /** Cartão de perfil (screens §15): avatar, nome, e-mail e casa. */
@@ -56,8 +57,10 @@ export function SignOutButton() {
         description="Este aparelho deixará de receber avisos, e os dados da casa guardados nele serão apagados. Seus monitoramentos continuam funcionando."
         confirmLabel="Sair"
         destructive
-        onConfirm={() => {
+        onConfirm={async () => {
           qc.clear();
+          await signOut();
+          // o persistidor do cache pode ter regravado durante a espera: limpa de novo antes de sair
           clearPrivateData();
           window.location.assign("/entrar");
         }}

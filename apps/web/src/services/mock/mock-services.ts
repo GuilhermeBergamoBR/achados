@@ -495,6 +495,8 @@ export function createMockServices(opts: MockOptions = {}): Services {
           state.invite = null;
           save();
         }),
+      // demonstração: não existe convite real para copiar
+      inviteLink: () => run(() => null),
       devices: () => run(() => state.devices ?? fx.devices(now()), () => []),
       partnerDevices: () => run(() => ({ connected: 1 })),
       connectCurrentDevice: () =>

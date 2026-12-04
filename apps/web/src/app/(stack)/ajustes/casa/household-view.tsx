@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/primitives/status-badge";
 import { TextField } from "@/components/primitives/text-field";
 import { useDevices, useHouseholdMutations, usePartnerDevices, useSession } from "@/data/hooks";
 import { useOnline } from "@/data/online";
+import { useServices } from "@/services/provider";
 import { partnerOf } from "@/domain/household";
 import type { Device } from "@/domain/types";
 
@@ -45,6 +46,7 @@ export function HouseholdView() {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [disconnect, setDisconnect] = useState<Device | null>(null);
+  const services = useServices();
   const [cancelInvite, setCancelInvite] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
 
@@ -134,6 +136,22 @@ export function HouseholdView() {
                           onClick={() => m.resendInvite.mutate(undefined, { onSuccess: () => toast({ message: "Convite reenviado.", variant: "success" }) })}
                         >
                           Reenviar convite
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={!online}
+                          onClick={async () => {
+                            const link = await services.household.inviteLink().catch(() => null);
+                            if (!link) return toast({ message: "Na demonstração não há link de convite.", variant: "info" });
+                            if (navigator.share) await navigator.share({ title: "Convite para o Achados", url: link }).catch(() => undefined);
+                            else {
+                              await navigator.clipboard.writeText(link);
+                              toast({ message: "Link do convite copiado.", variant: "success" });
+                            }
+                          }}
+                        >
+                          Compartilhar link
                         </Button>
                         <Button variant="ghost" size="sm" className="text-danger" disabled={!online} onClick={() => setCancelInvite(true)}>
                           Cancelar convite

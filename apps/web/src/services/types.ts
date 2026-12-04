@@ -55,6 +55,21 @@ export class NotAvailableError extends Error {
   }
 }
 
+/** Sem sessão: o AuthGate leva para /entrar preservando o destino. */
+export class AuthRequiredError extends Error {
+  constructor() {
+    super("Sua sessão expirou.");
+    this.name = "AuthRequiredError";
+  }
+}
+/** Logado, mas ainda sem perfil numa casa (primeiro acesso ou convite pendente). */
+export class NoHouseholdError extends Error {
+  constructor() {
+    super("Você ainda não faz parte de uma casa.");
+    this.name = "NoHouseholdError";
+  }
+}
+
 export interface SessionService {
   current(): Promise<Session>;
 }
@@ -115,6 +130,8 @@ export interface HouseholdService {
   invite(email: string): Promise<void>;
   resendInvite(): Promise<void>;
   cancelInvite(): Promise<void>;
+  /** link do convite pendente, para enviar por outro canal (null = sem convite) */
+  inviteLink(): Promise<string | null>;
   devices(): Promise<Device[]>;
   /** só o que é permitido saber dos aparelhos da outra pessoa (nunca endpoints) */
   partnerDevices(): Promise<{ connected: number }>;

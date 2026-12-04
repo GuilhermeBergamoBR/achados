@@ -199,7 +199,10 @@ Todas respeitam a RLS (`security_invoker`) salvo indicação.
 | `register_push_subscription(p_endpoint, p_p256dh, p_auth, p_platform?, p_nickname?, p_user_agent?)` | rpc (definer) | upsert por `endpoint` para o perfil logado → `uuid` |
 | `pair_push_subscription(p_code, p_endpoint, p_p256dh, p_auth, p_platform?, p_nickname?, p_user_agent?)` | rpc (anon) | só para a página de teste da Fase 1 (código de uso único, 2h) |
 | `accept_invite(p_code text)` | rpc (definer) | vincula o usuário logado ao perfil do convite → `profile_id`. v2: o e-mail logado precisa ser o convidado (`WRONG_EMAIL`). |
-| `bootstrap_household(p_name?)` | rpc (definer) | v2. Primeiro login: assume o perfil admin livre, só para e-mails em `app_config.allowed_emails` (`NOT_ALLOWED`). Idempotente → `profile_id`. |
+| `bootstrap_household(p_name?, p_code?)` | rpc (definer) | v2.1. Primeiro login: assume o perfil admin livre se o e-mail estiver em `app_config.allowed_emails` **ou** se `p_code` bater com `app_config.bootstrap_code_sha256` (SHA-256 do código, configurado fora do repositório). Senão `NOT_ALLOWED`. Idempotente → `profile_id`. |
+| `get_invite(p_code)` | rpc (definer) | v2.1. Para a tela de aceite: `{ valid, household_name, inviter_name, email_matches, already_member }`. |
+| `create_login_transfer()` | rpc (definer) | v2.1. Quem está logado no navegador gera um código de 8 caracteres (10 min, uso único) para entrar no app instalado (iPhone: Safari e app não compartilham sessão). |
+| `consume_login_transfer(p_code)` | rpc | v2.1. **Só service_role** (rota `/api/auth/passagem`): troca o código pelo usuário; a rota devolve um `token_hash` de uso único e o app conclui com `verifyOtp`. |
 | `create_invite(p_email)` / `cancel_invite()` | rpc (definer) | v2. Até 2 membros (`HOUSEHOLD_FULL`). Devolve o código do link `/convite/[code]`. Pendente visível em `v_pending_invite`. |
 | `partner_device_count()` | rpc (definer) | v2. Só a contagem de aparelhos da outra pessoa. |
 | `mark_all_notifications_read()` | rpc (definer) | v2 → quantas marcou. |
@@ -209,7 +212,7 @@ Todas respeitam a RLS (`security_invoker`) salvo indicação.
 | `request_source_check(p_source)` | rpc (definer) | v2. "Verificar novamente": no máximo 1 a cada 5 min por fonte (`RATE_LIMITED`). |
 | `request_site_test(p_url text, p_site_id uuid?)` | rpc (definer) | cria `site_tests` e dispara o workflow (§8) → `uuid`. Limite: 10 testes por hora por casa. |
 
-Realtime: habilite no PWA para `notifications` (filtro `profile_id=eq.<meu>`), `site_tests` (por `id`) e `matches` (por `household_id`), se quiser atualização ao vivo.
+Realtime (v2.1: `matches`, `notifications` e `site_tests` estão na publicação `supabase_realtime`): habilite no PWA para `notifications` (filtro `profile_id=eq.<meu>`), `site_tests` (por `id`) e `matches` (por `household_id`), se quiser atualização ao vivo.
 
 ---
 
@@ -293,6 +296,7 @@ A lista exibida ao usuário vem de `sites` (com `support_status`, `status_reason
 ---
 
 ## 10. Changelog
+- **v2.1 (2026-12-04)**: acesso do PWA. `bootstrap_household` aceita código de acesso; `get_invite`; passagem de sessão (`login_transfers`, `create_login_transfer`, `consume_login_transfer`); Realtime em `matches`/`notifications`/`site_tests`; correção do `copy_category_tree` sob `pg_safeupdate`.
 - **v2 (2026-12-04)**: contrato do PWA do design. Categorias por casa (8 raízes do design, ícones Lucide, `delete_category`); frequência, limite e arquivamento por monitoramento; preferências `enabled`/`quiet_enabled`/`allow_urgent_in_quiet`/`lockscreen_details`, padrões 5/dia e silêncio 22–08, limite contando resumos; `matches.criteria_results`; `match_feedback`; `digest_due_at` por item; convites com e-mail e limite de 2; `site_tests.stage`; catálogo de fontes com o estado real.
 - **v1.2 (2026-12-04)**: novos critérios pedidos pelo design (B13): `preferred_brands`, `avoid_brands`, `infants`, `carry_on_bag`, `max_price_per_person` (substitui `budget_total` como obrigatório padrão de viagens), `city`, `max_order_total`. Grupos dos metadados renomeados para as seções do design. O motor ainda não avalia os novos campos (contrato v2, inc. 6); ele os guarda e ignora.
 - **v1.1 (2026-12-03)**: deep links alinhados ao `design/flows.md` (`/achados/:id`, `/resumos/:id`, `/ajustes/saude`, `/monitores/:id/editar`).
