@@ -325,6 +325,8 @@ export interface HealthOverview {
   sources: SourceHealthItem[];
   quotas: QuotaItem[];
   monthCostUsd: number | null;
+  /** como o agendador está rodando de fato (texto simples, sem endpoints) */
+  schedulerDescription: string | null;
 }
 
 // ---------------------------------------------------------------- paginação

@@ -118,6 +118,7 @@ Decisões:
 - Catálogo, detalhe da fonte, adicionar site (validação, etapas reais simuladas pelo mock, prévia, falha).
 - Ajustes: raiz, categorias (árvore com alternativa ao arrastar), notificações pessoais (salvar explícito, prévia, privacidade), histórico, resumo, casa e aparelhos, saúde, aparência, instalação, privacidade/sobre.
 - *Aceite*: telas 9–15 com todos os estados.
+- *Feito (04/12/2026)*. Pendências conscientes: (1) o assistente ainda lê a árvore fixa do design, então categorias criadas pela casa só aparecem nele quando as categorias vierem do banco (Inc. 6/7); (2) o envio de teste e "Ativar notificações" usam o mock até a inscrição Web Push real (Inc. 7); (3) a tela de permissão `/configuracao/notificacoes` (screens §3) fica para o Inc. 7, junto com a inscrição.
 
 **Inc. 6: Backend v2 (motor)**
 - Migrations e ajustes B1–B18 (categorias, frequência por monitor, `criteria_results`, `match_feedback`, privacidade, opt-in de urgente, bootstrap da casa, convites, `site_tests.stage`, mapeamentos).

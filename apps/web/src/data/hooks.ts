@@ -6,7 +6,7 @@
  * confirma depois do servidor.
  */
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CategorySchema, FeedbackValue, FeedFilters, LessLikeThisReason, MonitorDraft, OfferDetail, PersonalNotificationSettings } from "@/domain/types";
+import type { CategorySchema, FeedbackValue, FeedFilters, LessLikeThisReason, MonitorDraft, NotificationHistoryItem, OfferDetail, PersonalNotificationSettings } from "@/domain/types";
 import { useServices } from "@/services/provider";
 
 export const keys = {
@@ -23,6 +23,7 @@ export const keys = {
   history: (f: string) => ["notifications", "history", f] as const,
   digest: (id: string) => ["notifications", "digest", id] as const,
   devices: ["household", "devices"] as const,
+  partnerDevices: ["household", "partner-devices"] as const,
   health: ["health"] as const,
 };
 
@@ -139,6 +140,22 @@ export function useCategories() {
   return useQuery({ queryKey: keys.categories, queryFn: () => s.categories.tree() });
 }
 
+export function useCategoryMutations() {
+  const s = useServices();
+  const qc = useQueryClient();
+  // categorias mexem nos rótulos dos monitoramentos e achados
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: keys.categories }), qc.invalidateQueries({ queryKey: ["monitors"] })]);
+  return {
+    create: useMutation({ mutationFn: (i: { name: string; icon: string; parentId: string | null; schema: CategorySchema }) => s.categories.create(i), onSuccess: refresh }),
+    update: useMutation({
+      mutationFn: ({ id, ...input }: { id: string; name?: string; icon?: string; parentId?: string | null; schema?: CategorySchema }) => s.categories.update(id, input),
+      onSuccess: refresh,
+    }),
+    reorder: useMutation({ mutationFn: ({ id, direction }: { id: string; direction: "up" | "down" }) => s.categories.reorder(id, direction), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: ({ id, moveTo }: { id: string; moveTo?: string }) => s.categories.remove(id, moveTo), onSuccess: refresh }),
+  };
+}
+
 // ---------------------------------------------------------------- notificações
 export function useNotificationSettings() {
   const s = useServices();
@@ -156,6 +173,39 @@ export function useNotificationHistory(filter: "all" | "individual" | "urgent" |
   return useQuery({ queryKey: keys.history(filter), queryFn: () => s.notifications.history(filter) });
 }
 
+/** Abrir um aviso marca como lido (otimista; desfaz se o servidor recusar). */
+export function useMarkNotificationRead() {
+  const s = useServices();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => s.notifications.markRead(id),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["notifications", "history"] });
+      const prev = qc.getQueriesData<NotificationHistoryItem[]>({ queryKey: ["notifications", "history"] });
+      qc.setQueriesData<NotificationHistoryItem[]>({ queryKey: ["notifications", "history"] }, (d) => d?.map((h) => (h.id === id ? { ...h, read: true } : h)));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev.forEach(([k, d]) => qc.setQueryData(k, d)),
+  });
+}
+
+/** "Marcar todas como lidas": exige confirmação do servidor; em erro, volta ao estado anterior (screens §12B). */
+export function useMarkAllRead() {
+  const s = useServices();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => s.notifications.markAllRead(),
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: ["notifications", "history"] });
+      const prev = qc.getQueriesData<NotificationHistoryItem[]>({ queryKey: ["notifications", "history"] });
+      qc.setQueriesData<NotificationHistoryItem[]>({ queryKey: ["notifications", "history"] }, (d) => d?.map((h) => ({ ...h, read: true })));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev.forEach(([k, d]) => qc.setQueryData(k, d)),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["notifications", "history"] }),
+  });
+}
+
 export function useDigest(id: string) {
   const s = useServices();
   return useQuery({ queryKey: keys.digest(id), queryFn: () => s.notifications.digest(id) });
@@ -167,7 +217,35 @@ export function useDevices() {
   return useQuery({ queryKey: keys.devices, queryFn: () => s.household.devices() });
 }
 
+export function usePartnerDevices(enabled: boolean) {
+  const s = useServices();
+  return useQuery({ queryKey: keys.partnerDevices, queryFn: () => s.household.partnerDevices(), enabled });
+}
+
+export function useHouseholdMutations() {
+  const s = useServices();
+  const qc = useQueryClient();
+  const session = () => qc.invalidateQueries({ queryKey: keys.session });
+  const devices = () => qc.invalidateQueries({ queryKey: keys.devices });
+  return {
+    rename: useMutation({ mutationFn: (name: string) => s.household.renameHousehold(name), onSuccess: session }),
+    invite: useMutation({ mutationFn: (email: string) => s.household.invite(email), onSuccess: session }),
+    resendInvite: useMutation({ mutationFn: () => s.household.resendInvite(), onSuccess: session }),
+    cancelInvite: useMutation({ mutationFn: () => s.household.cancelInvite(), onSuccess: session }),
+    renameDevice: useMutation({ mutationFn: ({ id, name }: { id: string; name: string }) => s.household.renameDevice(id, name), onSuccess: devices }),
+    removeDevice: useMutation({ mutationFn: (id: string) => s.household.removeDevice(id), onSuccess: devices }),
+    sendTest: useMutation({ mutationFn: (id: string) => s.household.sendTest(id) }),
+    connectCurrent: useMutation({ mutationFn: () => s.household.connectCurrentDevice(), onSuccess: devices }),
+  };
+}
+
 export function useHealth() {
   const s = useServices();
   return useQuery({ queryKey: keys.health, queryFn: () => s.health.overview(), refetchInterval: 60_000 });
+}
+
+export function useRecheckSource() {
+  const s = useServices();
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (storeId: string) => s.health.recheck(storeId), onSuccess: () => qc.invalidateQueries({ queryKey: keys.health }) });
 }

@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { Main } from "@/components/layout/app-shell";
-import { Placeholder } from "@/components/layout/placeholder";
-import { AppHeader } from "@/components/patterns/app-header";
+import { Suspense } from "react";
+import { StoresView } from "./stores-view";
 
 export const metadata: Metadata = { title: "Lojas e sites" };
 
-export default function Page() {
+export default function StoresPage() {
   return (
-    <>
-      <AppHeader title="Lojas e sites" variant="root" />
-      <Main>
-        <Placeholder increment={5} what="O catálogo de lojas" />
-      </Main>
-    </>
+    <Suspense>
+      <StoresView />
+    </Suspense>
   );
 }

@@ -362,6 +362,8 @@ export function health(now: Date, list: Store[], activeMonitors: number): Health
       { label: "Minutos do GitHub Actions", used: 0, limit: null, unit: "min", costUsd: 0 },
     ],
     monthCostUsd: 0,
+    // estado real hoje: o disparo a cada 15 min pelo banco aguarda o token do GitHub; roda a reserva de hora em hora
+    schedulerDescription: "GitHub Actions de hora em hora (reserva). O disparo a cada 15 minutos aguarda configuração.",
   };
 }
 

@@ -16,6 +16,7 @@ import type {
   OfferDetail,
   OfferSummary,
   PersonalNotificationSettings,
+  RootCategoryId,
   SiteTest,
   SiteTestStage,
   Store,
@@ -45,7 +46,11 @@ interface Persisted {
   devices?: Device[];
   invite?: { email: string; sentAt: string } | null;
   historyRead?: boolean;
-  customCategories?: CategoryNode[];
+  readNotifications?: string[];
+  /** árvore inteira (raízes com filhos), sem contagens; nasce da árvore do design */
+  categories?: CategoryNode[];
+  householdName?: string;
+  rechecks?: Record<string, string>;
 }
 
 const STORAGE_KEY = "achados-mock-v1";
@@ -89,6 +94,27 @@ export function createMockServices(opts: MockOptions = {}): Services {
   };
   function monitorsNow(): Monitor[] {
     return state.monitors ?? fx.monitors(now());
+  }
+  const categoriesNow = (): CategoryNode[] => structuredClone(state.categories ?? fx.categoryTree({}));
+  const saveCategories = (tree: CategoryNode[]) => {
+    state.categories = tree.map((c) => ({ ...c, monitorCount: 0, children: c.children.map((x) => ({ ...x, monitorCount: 0 })) }));
+    save();
+  };
+  function locate(tree: CategoryNode[], id: string): { node: CategoryNode; parent: CategoryNode | null } | null {
+    for (const root of tree) {
+      if (root.id === id) return { node: root, parent: null };
+      const child = root.children.find((c) => c.id === id);
+      if (child) return { node: child, parent: root };
+    }
+    return null;
+  }
+  function treeWithCounts(): CategoryNode[] {
+    const counts: Record<string, number> = {};
+    for (const m of monitorsNow().filter((x) => !x.archivedAt)) counts[m.subcategoryId] = (counts[m.subcategoryId] ?? 0) + 1;
+    return categoriesNow().map((root) => {
+      const children = root.children.map((c) => ({ ...c, monitorCount: counts[c.id] ?? 0 }));
+      return { ...root, children, monitorCount: children.reduce((a, c) => a + c.monitorCount, 0) };
+    });
   }
   const offersNow = (): OfferDetail[] =>
     fx.offers(now()).map((o) => ({
@@ -174,7 +200,7 @@ export function createMockServices(opts: MockOptions = {}): Services {
       current: () =>
         run(() => {
           const h = fx.household();
-          return { member: h.members[0]!, household: { ...h, pendingInvite: state.invite ? { email: state.invite.email, sentAt: new Date(state.invite.sentAt) } : null } };
+          return { member: h.members[0]!, household: { ...h, name: state.householdName ?? h.name, pendingInvite: state.invite ? { email: state.invite.email, sentAt: new Date(state.invite.sentAt) } : null } };
         }),
     },
 
@@ -322,33 +348,93 @@ export function createMockServices(opts: MockOptions = {}): Services {
     },
 
     categories: {
-      tree: () =>
-        run(() => {
-          const counts: Record<string, number> = {};
-          for (const m of monitorsNow().filter((x) => !x.archivedAt)) counts[m.subcategoryId] = (counts[m.subcategoryId] ?? 0) + 1;
-          return fx.categoryTree(counts).concat(state.customCategories ?? []);
-        }, () => []),
+      tree: () => run(() => treeWithCounts(), () => []),
       create: (input) =>
         run(() => {
-          if (!input.name.trim()) throw new ServiceError("Informe o nome da categoria.", "VALIDATION");
-          const node: CategoryNode = { id: `c-${Math.random().toString(36).slice(2, 8)}`, name: input.name.trim(), icon: input.icon, parentId: input.parentId, schema: input.schema, monitorCount: 0, custom: true, children: [] };
-          state.customCategories = [...(state.customCategories ?? []), node];
-          save();
+          const name = input.name.trim();
+          if (!name) throw new ServiceError("Informe o nome da categoria.", "VALIDATION");
+          if (name.length > 40) throw new ServiceError("O nome pode ter até 40 caracteres.", "VALIDATION");
+          const tree = categoriesNow();
+          const id = `c-${Math.random().toString(36).slice(2, 8)}`;
+          if (input.parentId) {
+            const parent = tree.find((c) => c.id === input.parentId);
+            if (!parent) throw new ServiceError("Escolha uma categoria principal.", "VALIDATION");
+            if (parent.children.some((c) => c.name.toLowerCase() === name.toLowerCase())) throw new ServiceError("Já existe uma subcategoria com esse nome.", "DUPLICATE");
+            const node: CategoryNode = { id, name, icon: input.icon, parentId: parent.id, schema: input.schema, monitorCount: 0, custom: true, children: [] };
+            parent.children.push(node);
+            saveCategories(tree);
+            return node;
+          }
+          if (tree.some((c) => c.name.toLowerCase() === name.toLowerCase())) throw new ServiceError("Já existe uma categoria com esse nome.", "DUPLICATE");
+          const node: CategoryNode = { id, name, icon: input.icon, parentId: null, schema: input.schema, monitorCount: 0, custom: true, children: [] };
+          tree.push(node);
+          saveCategories(tree);
           return node;
         }),
       update: (id, input) =>
         run(() => {
-          const c = (state.customCategories ?? []).find((x) => x.id === id);
-          if (!c) throw new ServiceError("Categorias padrão não podem ser editadas. Crie uma categoria da casa.", "FORBIDDEN");
-          Object.assign(c, input);
-          save();
-          return c;
+          const tree = categoriesNow();
+          const found = locate(tree, id);
+          if (!found) throw new NotFoundError("Categoria");
+          const { node, parent } = found;
+          if (input.name !== undefined) {
+            const name = input.name.trim();
+            if (!name) throw new ServiceError("Informe o nome da categoria.", "VALIDATION");
+            node.name = name;
+          }
+          if (input.icon !== undefined) node.icon = input.icon;
+          if (input.schema !== undefined && parent) {
+            if (node.monitorCount > 0 || monitorsNow().some((m) => !m.archivedAt && m.subcategoryId === id && m.schema !== input.schema))
+              throw new ServiceError("Mude os critérios dos monitoramentos antes de trocar o tipo desta subcategoria.", "HAS_DEPENDENTS");
+            node.schema = input.schema;
+          }
+          if (input.parentId !== undefined && parent && input.parentId !== parent.id) {
+            const target = tree.find((c) => c.id === input.parentId);
+            if (!target) throw new ServiceError("Escolha uma categoria principal.", "VALIDATION");
+            parent.children = parent.children.filter((c) => c.id !== id);
+            node.parentId = target.id;
+            target.children.push(node);
+            // os monitoramentos acompanham a subcategoria
+            state.monitors = monitorsNow().map((m) => (m.subcategoryId === id ? { ...m, categoryId: target.id as RootCategoryId, categoryLabel: target.name } : m));
+          }
+          if (node.name && parent === null) state.monitors = monitorsNow().map((m) => (m.categoryId === id ? { ...m, categoryLabel: node.name } : m));
+          else if (parent) state.monitors = monitorsNow().map((m) => (m.subcategoryId === id ? { ...m, subcategoryLabel: node.name } : m));
+          saveCategories(tree);
+          return node;
         }),
-      remove: (id) =>
+      reorder: (id, direction) =>
         run(() => {
-          if (!(state.customCategories ?? []).some((x) => x.id === id)) throw new ServiceError("Categorias padrão não podem ser excluídas.", "FORBIDDEN");
-          state.customCategories = (state.customCategories ?? []).filter((x) => x.id !== id);
-          save();
+          const tree = categoriesNow();
+          const found = locate(tree, id);
+          if (!found) throw new NotFoundError("Categoria");
+          const list = found.parent ? found.parent.children : tree;
+          const i = list.findIndex((c) => c.id === id);
+          const j = direction === "up" ? i - 1 : i + 1;
+          if (j < 0 || j >= list.length) return;
+          [list[i], list[j]] = [list[j]!, list[i]!];
+          saveCategories(tree);
+        }),
+      remove: (id, moveMonitorsTo) =>
+        run(() => {
+          const tree = categoriesNow();
+          const found = locate(tree, id);
+          if (!found) throw new NotFoundError("Categoria");
+          const affected = new Set(found.parent ? [id] : found.node.children.map((c) => c.id));
+          const dependents = monitorsNow().filter((m) => !m.archivedAt && affected.has(m.subcategoryId));
+          if (dependents.length) {
+            if (!moveMonitorsTo) throw new ServiceError(`Esta categoria tem ${dependents.length} ${dependents.length === 1 ? "monitoramento" : "monitoramentos"}.`, "HAS_DEPENDENTS");
+            const target = locate(tree, moveMonitorsTo);
+            if (!target?.parent || affected.has(moveMonitorsTo)) throw new ServiceError("Escolha outra subcategoria para os monitoramentos.", "VALIDATION");
+            // não deixa órfãos: move (inclusive os arquivados, para o histórico continuar com significado)
+            state.monitors = monitorsNow().map((m) =>
+              affected.has(m.subcategoryId)
+                ? { ...m, subcategoryId: target.node.id, subcategoryLabel: target.node.name, categoryId: target.parent!.id as RootCategoryId, categoryLabel: target.parent!.name }
+                : m,
+            );
+          }
+          if (found.parent) found.parent.children = found.parent.children.filter((c) => c.id !== id);
+          else tree.splice(tree.indexOf(found.node), 1);
+          saveCategories(tree);
         }),
     },
 
@@ -361,7 +447,19 @@ export function createMockServices(opts: MockOptions = {}): Services {
           return s;
         }),
       history: (filter) =>
-        run(() => fx.history(now()).filter((h) => filter === "all" || h.type === filter).map((h) => ({ ...h, read: h.read || !!state.historyRead })), () => []),
+        run(
+          () =>
+            fx
+              .history(now())
+              .filter((h) => filter === "all" || h.type === filter)
+              .map((h) => ({ ...h, read: h.read || !!state.historyRead || (state.readNotifications ?? []).includes(h.id) })),
+          () => [],
+        ),
+      markRead: (id) =>
+        run(() => {
+          state.readNotifications = [...new Set([...(state.readNotifications ?? []), id])];
+          save();
+        }),
       markAllRead: () =>
         run(() => {
           state.historyRead = true;
@@ -376,6 +474,14 @@ export function createMockServices(opts: MockOptions = {}): Services {
     },
 
     household: {
+      renameHousehold: (name) =>
+        run(() => {
+          const n = name.trim();
+          if (!n) throw new ServiceError("Informe o nome da casa.", "VALIDATION");
+          if (n.length > 40) throw new ServiceError("O nome pode ter até 40 caracteres.", "VALIDATION");
+          state.householdName = n;
+          save();
+        }),
       invite: (email) =>
         run(() => {
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ServiceError("Confira o e-mail.", "VALIDATION");
@@ -390,6 +496,16 @@ export function createMockServices(opts: MockOptions = {}): Services {
           save();
         }),
       devices: () => run(() => state.devices ?? fx.devices(now()), () => []),
+      partnerDevices: () => run(() => ({ connected: 1 })),
+      connectCurrentDevice: () =>
+        run(() => {
+          const list = state.devices ?? fx.devices(now());
+          const cur = list.find((d) => d.isCurrent);
+          const updated: Device = { ...(cur ?? { id: "d-current", name: "Este aparelho", platform: "unknown", isCurrent: true }), subscriptionStatus: "connected", lastSeenAt: now() } as Device;
+          state.devices = cur ? list.map((d) => (d.isCurrent ? updated : d)) : [updated, ...list];
+          save();
+          return updated;
+        }),
       renameDevice: (id, name) =>
         run(() => {
           state.devices = (state.devices ?? fx.devices(now())).map((d) => (d.id === id ? { ...d, name } : d));
@@ -409,7 +525,15 @@ export function createMockServices(opts: MockOptions = {}): Services {
     },
 
     health: {
-      overview: () => run(() => fx.health(now(), allStores(), monitorsNow().filter((m) => !m.archivedAt && m.status !== "paused").length)),
+      overview: () => run(() => fx.health(now(), allStores(), monitorsNow().filter((m) => !m.archivedAt && m.status !== "paused").length), () => fx.health(now(), [], 0)),
+      recheck: (storeId) =>
+        run(() => {
+          const last = state.rechecks?.[storeId];
+          if (last && now().getTime() - new Date(last).getTime() < 5 * 60_000) throw new ServiceError("Esta fonte foi verificada há pouco. Tente de novo em alguns minutos.", "RATE_LIMITED");
+          if (!allStores().some((s) => s.id === storeId)) throw new NotFoundError("Fonte");
+          state.rechecks = { ...state.rechecks, [storeId]: now().toISOString() };
+          save();
+        }),
     },
   };
 }

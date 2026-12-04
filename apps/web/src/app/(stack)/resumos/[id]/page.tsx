@@ -1,17 +1,9 @@
 import type { Metadata } from "next";
-import { Main } from "@/components/layout/app-shell";
-import { Placeholder } from "@/components/layout/placeholder";
-import { AppHeader } from "@/components/patterns/app-header";
+import { DigestView } from "./digest-view";
 
 export const metadata: Metadata = { title: "Seu resumo" };
 
-export default function Page() {
-  return (
-    <>
-      <AppHeader title="Seu resumo" variant="detail" />
-      <Main>
-        <Placeholder increment={5} what="O resumo agrupado" />
-      </Main>
-    </>
-  );
+export default async function DigestPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <DigestView id={id} />;
 }

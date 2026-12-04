@@ -3,15 +3,17 @@ import type { Metadata } from "next";
 import { Main } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/patterns/app-header";
 import { ListRow, ListSection } from "@/components/patterns/list-row";
+import { ProfileCard, SignOutButton } from "./profile-card";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
-/** Estrutura da tela 15 (screens.md). Cartão de perfil e "Sair da conta" chegam com a autenticação (inc. 7). */
+/** Tela 15 (screens.md): perfil, preferências, casa, informações e sair. */
 export default function SettingsPage() {
   return (
     <>
       <AppHeader title="Ajustes" subtitle="Deixe o Achados do seu jeito." />
       <Main>
+        <ProfileCard />
         <ListSection title="Preferências">
           <ListRow href="/ajustes/notificacoes" icon={Bell} label="Notificações" />
           <ListRow href="/ajustes/categorias" icon={Shapes} label="Categorias" />
@@ -27,6 +29,7 @@ export default function SettingsPage() {
           <ListRow href="/ajustes/privacidade" icon={Shield} label="Privacidade" />
           <ListRow href="/ajustes/sobre" icon={Info} label="Sobre o Achados" />
         </ListSection>
+        <SignOutButton />
         <p className="text-center text-caption text-text-secondary">Versão {process.env.NEXT_PUBLIC_BUILD_ID ?? "dev"}</p>
       </Main>
     </>

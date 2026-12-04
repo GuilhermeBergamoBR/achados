@@ -93,7 +93,10 @@ export interface StoresService {
 export interface CategoriesService {
   tree(): Promise<CategoryNode[]>;
   create(input: { name: string; icon: string; parentId: string | null; schema: CategorySchema }): Promise<CategoryNode>;
-  update(id: string, input: { name?: string; icon?: string; parentId?: string | null }): Promise<CategoryNode>;
+  /** parentId muda o pai (só subcategorias; o destino precisa ser uma raiz) */
+  update(id: string, input: { name?: string; icon?: string; parentId?: string | null; schema?: CategorySchema }): Promise<CategoryNode>;
+  /** alternativa acessível ao arrastar: sobe/desce entre os irmãos */
+  reorder(id: string, direction: "up" | "down"): Promise<void>;
   /** exige mover os monitoramentos antes (moveMonitorsTo) quando houver dependentes */
   remove(id: string, moveMonitorsTo?: string): Promise<void>;
 }
@@ -102,15 +105,21 @@ export interface NotificationsService {
   getSettings(): Promise<PersonalNotificationSettings>;
   saveSettings(s: PersonalNotificationSettings): Promise<PersonalNotificationSettings>;
   history(filter: "all" | "individual" | "urgent" | "digest"): Promise<NotificationHistoryItem[]>;
+  markRead(id: string): Promise<void>;
   markAllRead(): Promise<void>;
   digest(id: string): Promise<Digest>;
 }
 
 export interface HouseholdService {
+  renameHousehold(name: string): Promise<void>;
   invite(email: string): Promise<void>;
   resendInvite(): Promise<void>;
   cancelInvite(): Promise<void>;
   devices(): Promise<Device[]>;
+  /** só o que é permitido saber dos aparelhos da outra pessoa (nunca endpoints) */
+  partnerDevices(): Promise<{ connected: number }>;
+  /** liga este aparelho (no inc. 7: cria a inscrição Web Push e registra no backend) */
+  connectCurrentDevice(): Promise<Device>;
   renameDevice(id: string, name: string): Promise<void>;
   removeDevice(id: string): Promise<void>;
   sendTest(deviceId: string): Promise<void>;
@@ -118,6 +127,8 @@ export interface HouseholdService {
 
 export interface HealthService {
   overview(): Promise<HealthOverview>;
+  /** pede uma nova verificação da fonte (respeita limites e o agendador) */
+  recheck(storeId: string): Promise<void>;
 }
 
 export interface Services {
