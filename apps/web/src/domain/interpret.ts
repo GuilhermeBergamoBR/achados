@@ -11,6 +11,9 @@ const FEATURES = ["antiaderente", "inox", "cerâmica", "ferro fundido", "fundo t
 const AIRPORTS: Record<string, string> = { recife: "REC", maceió: "MCZ", maceio: "MCZ", salvador: "SSA", fortaleza: "FOR", natal: "NAT", "são paulo": "GRU", guarulhos: "GRU", congonhas: "CGH", campinas: "VCP", viracopos: "VCP", marília: "MII", marilia: "MII", lisboa: "LIS", "rio de janeiro": "GIG", florianópolis: "FLN", floripa: "FLN", "porto alegre": "POA", "buenos aires": "EZE", santiago: "SCL" };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** termo como palavra inteira (evita "LG" dentro de "algo") */
+const hasWord = (haystack: string, term: string) => new RegExp(`(^|[^a-z0-9])${escapeRe(norm(term))}($|[^a-z0-9])`).test(haystack);
 
 export function interpretText(text: string, schema: CategorySchema): CriteriaSuggestion[] {
   const t = text.trim();
@@ -37,9 +40,9 @@ export function interpretText(text: string, schema: CategorySchema): CriteriaSug
   if (/retirada|retirar na loja/i.test(t)) out.push({ key: "store_pickup_marilia", label: "Retirada grátis em Marília", value: true });
 
   if (schema === "product" || schema === "grocery") {
-    const brands = BRANDS.filter((b) => n.includes(norm(b)));
+    const brands = BRANDS.filter((b) => hasWord(n, b));
     if (brands.length) out.push({ key: "preferred_brands", label: brands.join(", "), value: brands });
-    for (const f of FEATURES.filter((f) => n.includes(norm(f)))) out.push({ key: `feature:${norm(f)}`, label: f[0]!.toUpperCase() + f.slice(1), value: f });
+    for (const f of FEATURES.filter((f) => hasWord(n, f) || n.includes(norm(f) + "s"))) out.push({ key: `feature:${norm(f)}`, label: f[0]!.toUpperCase() + f.slice(1), value: f });
     if (/\busad[oa]\b|seminov/i.test(t)) out.push({ key: "condition", label: "Aceita usado", value: "any" });
   }
 

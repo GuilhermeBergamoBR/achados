@@ -135,6 +135,8 @@ test.describe("acessibilidade (axe, WCAG 2.2 AA)", () => {
         const page = await ctx.newPage();
         await page.goto(`${test.info().project.use.baseURL}${path}`);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // o catálogo tem uma prévia de dados: analisa depois que ela carregar
+        if (path === "/dev/ui") await expect(page.getByText("Panelas para casa")).toBeVisible({ timeout: 15_000 });
         await axe(page);
         await ctx.close();
       });

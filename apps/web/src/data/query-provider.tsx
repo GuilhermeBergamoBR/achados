@@ -1,7 +1,7 @@
 "use client";
 
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
-import { onlineManager, QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSimulation } from "@/services/provider";
@@ -41,7 +41,8 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     else onlineManager.setOnline(typeof navigator === "undefined" ? true : navigator.onLine);
   }, [sim]);
 
-  if (!persister) return <>{children}</>;
+  // no servidor (prerender) não há localStorage: provider simples, sem persistência
+  if (!persister) return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   return (
     <PersistQueryClientProvider
       client={client}

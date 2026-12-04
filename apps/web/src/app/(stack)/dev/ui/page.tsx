@@ -22,6 +22,7 @@ import { Slider } from "@/components/primitives/slider";
 import { StatusBadge } from "@/components/primitives/status-badge";
 import { TextArea, TextField } from "@/components/primitives/text-field";
 import type { ThemePreference } from "@/lib/theme";
+import { SimulationSection } from "./simulation-section";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -65,6 +66,8 @@ export default function DevUiPage() {
             ]}
           />
         </Section>
+
+        <SimulationSection />
 
         <Section title="Tipografia">
           <p className="text-display">Achados</p>
