@@ -1,9 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { dataSource } from "@/lib/supabase/client";
-import { createMockServices } from "./mock/mock-services";
-import { createSupabaseServices } from "./supabase/supabase-services";
+import { lazyServices } from "./lazy";
 import { readSimulation, syncSimulationFromUrl, type SimulationState } from "./simulation";
 import type { Services } from "./types";
 
@@ -12,7 +10,10 @@ import type { Services } from "./types";
  * mock com dados ilustrativos em desenvolvimento, CI e prévias.
  */
 function createServices(): Services {
-  return dataSource() === "supabase" ? createSupabaseServices() : createMockServices();
+  // constante de build: só a implementação escolhida vira chunk (e é carregada em paralelo)
+  return process.env.NEXT_PUBLIC_DATA_SOURCE === "supabase" && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    ? lazyServices(() => import("./supabase/supabase-services").then((m) => m.createSupabaseServices()))
+    : lazyServices(() => import("./mock/mock-services").then((m) => m.createMockServices()));
 }
 
 const ServicesContext = createContext<Services | null>(null);

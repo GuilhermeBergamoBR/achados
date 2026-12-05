@@ -58,3 +58,19 @@ describe("ressincronização da inscrição", () => {
     expect(Array.from(urlB64ToUint8("AQID_-8"))).toEqual([1, 2, 3, 255, 239]);
   });
 });
+
+describe("serviços sob demanda", () => {
+  it("carrega uma vez, delega as chamadas e nunca parece uma Promise", async () => {
+    const { lazyServices } = await import("@/services/lazy");
+    let loads = 0;
+    const s = lazyServices(async () => {
+      loads++;
+      return { offers: { feed: async (x: number) => x * 2 } } as never;
+    });
+    expect((s as unknown as { then?: unknown }).then).toBeUndefined();
+    expect((s.offers as unknown as { then?: unknown }).then).toBeUndefined();
+    expect(await (s.offers.feed as unknown as (x: number) => Promise<number>)(21)).toBe(42);
+    await (s.offers.feed as unknown as (x: number) => Promise<number>)(1);
+    expect(loads).toBe(1);
+  });
+});
