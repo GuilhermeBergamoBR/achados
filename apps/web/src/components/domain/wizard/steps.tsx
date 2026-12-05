@@ -3,7 +3,7 @@
 import { Check, ChevronDown, Plus, Search, Sparkles, UserRound, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { CATEGORY_TREE } from "@/domain/categories";
+import { CATEGORY_TREE, type CategoryDef } from "@/domain/categories";
 import { frequencyLabel } from "@/domain/monitors";
 import { recipientLabel } from "@/domain/household";
 import type { CriteriaSuggestion, Household, Member, MonitorDraft, MonitorFrequency, PersonalNotificationSettings, Recipient, Store } from "@/domain/types";
@@ -43,8 +43,8 @@ export function StepCategory({ value, onSelect }: { value: string; onSelect: (id
 }
 
 // ---------------------------------------------------------------- 2. Subcategoria
-export function StepSubcategory({ categoryId, value, onSelect }: { categoryId: MonitorDraft["categoryId"]; value: string; onSelect: (id: string) => void }) {
-  const root = CATEGORY_TREE.find((c) => c.id === categoryId)!;
+export function StepSubcategory({ categoryId, value, onSelect, tree = CATEGORY_TREE }: { categoryId: MonitorDraft["categoryId"]; value: string; onSelect: (id: string) => void; tree?: CategoryDef[] }) {
+  const root = tree.find((c) => c.id === categoryId)!;
   return (
     <div className="rounded-lg border border-border bg-surface px-4">
       <RadioGroup legend={`Subcategorias de ${root.name}`} hideLegend value={value || null} onValueChange={onSelect} options={root.subcategories.map((s) => ({ value: s.id, label: s.name }))} />
@@ -333,8 +333,8 @@ function describeValue(key: string, v: unknown, unit?: string): string {
   return String(v);
 }
 
-export function StepReview({ draft, stores, household, onEdit }: { draft: MonitorDraft; stores: Store[]; household: Household; onEdit: (step: number) => void }) {
-  const root = CATEGORY_TREE.find((c) => c.id === draft.categoryId)!;
+export function StepReview({ draft, stores, household, onEdit, tree = CATEGORY_TREE }: { draft: MonitorDraft; stores: Store[]; household: Household; onEdit: (step: number) => void; tree?: CategoryDef[] }) {
+  const root = tree.find((c) => c.id === draft.categoryId)!;
   const sub = root.subcategories.find((s) => s.id === draft.subcategoryId);
   const chosen = stores.filter((s) => draft.storeIds.includes(s.id));
   const fields = fieldsFor(draft.schema).filter((f) => hasValue(draft.criteria[f.key]));

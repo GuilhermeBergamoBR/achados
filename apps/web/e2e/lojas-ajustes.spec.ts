@@ -91,8 +91,11 @@ test.describe("ajustes", () => {
     await expect(page.getByRole("region", { name: "Seu perfil" })).toContainText("Nossa casa · 2 membros");
     for (const l of ["Notificações", "Categorias", "Aparência", "Casa e dispositivos", "Instalar aplicativo", "Histórico de notificações", "Saúde do sistema", "Privacidade", "Sobre o Achados"])
       await expect(page.getByRole("link", { name: l, exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Sair da conta" }).click();
     const dlg = page.getByRole("alertdialog", { name: "Sair da conta?" });
+    await expect(async () => {
+      await page.getByRole("button", { name: "Sair da conta" }).click();
+      await expect(dlg).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(dlg.getByRole("button", { name: "Cancelar" })).toBeFocused();
     await dlg.getByRole("button", { name: "Sair" }).click();
     await expect(page).toHaveURL(/\/entrar$/);
@@ -125,6 +128,16 @@ test.describe("ajustes", () => {
     await dlg.getByRole("button", { name: "Mover monitoramentos e excluir" }).click();
     await expect(toast(page, "Categoria excluída.")).toBeVisible();
     await expect(page.getByText("Cozinha", { exact: true })).toHaveCount(0);
+
+    // o assistente usa a árvore da casa: "Pets" aparece, "Cozinha" não
+    await page.goto("/monitores/novo");
+    await page.getByRole("radio", { name: "Casa" }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByRole("radio", { name: "Pets" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Cozinha" })).toHaveCount(0);
+    await page.getByRole("radio", { name: "Pets" }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByLabel("Nome do monitoramento")).toBeVisible();
   });
 
   test("notificações: salvar explícito, prévia com privacidade, sair com alterações", async ({ page }) => {

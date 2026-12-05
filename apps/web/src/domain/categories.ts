@@ -2,7 +2,7 @@
  * Árvore de categorias do design (decisão 2: substitui o seed antigo no contrato v2).
  * Serve de dado inicial do mock e de rótulos; a fonte real é a tabela `categories`.
  */
-import type { CategorySchema, RootCategoryId } from "./types";
+import type { CategoryNode, CategorySchema, RootCategoryId } from "./types";
 
 export interface CategoryDef {
   id: RootCategoryId;
@@ -65,8 +65,18 @@ export function categoryLabel(id: RootCategoryId): string {
   return CATEGORY_TREE.find((c) => c.id === id)?.name ?? "Outros";
 }
 
-export function findSubcategory(subId: string): { root: CategoryDef; sub: CategoryDef["subcategories"][number] } | null {
-  for (const root of CATEGORY_TREE) {
+/** Árvore da casa (com subcategorias criadas por vocês) no formato do design; raízes na ordem do design. */
+export function treeFromNodes(nodes: CategoryNode[] | undefined): CategoryDef[] {
+  if (!nodes?.length) return CATEGORY_TREE;
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  return CATEGORY_TREE.map((root) => {
+    const n = byId.get(root.id);
+    return n ? { ...root, subcategories: n.children.map((c) => ({ id: c.id, name: c.name, schema: c.schema })) } : root;
+  });
+}
+
+export function findSubcategory(subId: string, tree: CategoryDef[] = CATEGORY_TREE): { root: CategoryDef; sub: CategoryDef["subcategories"][number] } | null {
+  for (const root of tree) {
     const sub = root.subcategories.find((s) => s.id === subId);
     if (sub) return { root, sub };
   }

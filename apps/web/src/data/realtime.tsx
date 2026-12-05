@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { resyncPush } from "@/lib/push-sync";
 import { dataSource, getSupabase } from "@/lib/supabase/client";
 
 /**
@@ -28,6 +29,25 @@ export function RealtimeSync() {
       if (timer) clearTimeout(timer);
       void sb.removeChannel(channel);
     };
+  }, [qc]);
+  return null;
+}
+
+/** Ao abrir o app (e ao voltar para ele): mantém a inscrição de avisos deste aparelho em dia. */
+export function PushResync() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (dataSource() !== "supabase") return;
+    const run = async () => {
+      const { data } = await getSupabase().auth.getSession();
+      if (!data.session) return;
+      const r = await resyncPush(data.session.access_token, process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "");
+      if (r !== "none") void qc.invalidateQueries({ queryKey: ["household", "devices"] });
+    };
+    void run();
+    const onVisible = () => document.visibilityState === "visible" && void run();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [qc]);
   return null;
 }

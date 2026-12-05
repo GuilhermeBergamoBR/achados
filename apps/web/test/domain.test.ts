@@ -168,3 +168,20 @@ describe("interpretação por regras (fallback sem IA)", () => {
     expect(interpretText("   ", "product")).toEqual([]);
   });
 });
+
+describe("árvore de categorias da casa", () => {
+  it("usa as subcategorias do banco na ordem do design e cai no design sem dados", async () => {
+    const { treeFromNodes, findSubcategory, CATEGORY_TREE } = await import("@/domain/categories");
+    expect(treeFromNodes(undefined)).toBe(CATEGORY_TREE);
+    const nodes = [
+      { id: "viagens", name: "Viagens", icon: "Plane", parentId: null, schema: "flight" as const, monitorCount: 0, custom: false, children: [] },
+      { id: "casa", name: "Casa", icon: "House", parentId: null, schema: "product" as const, monitorCount: 0, custom: false, children: [{ id: "pets", name: "Pets", icon: "PawPrint", parentId: "casa", schema: "product" as const, monitorCount: 0, custom: true, children: [] }] },
+    ];
+    const tree = treeFromNodes(nodes);
+    expect(tree.map((c) => c.id)).toEqual(CATEGORY_TREE.map((c) => c.id));
+    expect(tree[0]!.subcategories).toEqual([{ id: "pets", name: "Pets", schema: "product" }]);
+    expect(findSubcategory("pets", tree)?.root.id).toBe("casa");
+    expect(findSubcategory("pets")).toBeNull();
+    expect(findSubcategory("cozinha", tree)).toBeNull();
+  });
+});

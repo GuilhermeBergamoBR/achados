@@ -3,7 +3,7 @@
  * no localStorage do aparelho (para a demonstração sobreviver a recarregar). Simula latência e os
  * estados carregando/erro/vazio/offline pela chave de simulação.
  */
-import { categoryLabel, CATEGORY_TREE, findSubcategory } from "@/domain/categories";
+import { categoryLabel, CATEGORY_TREE, findSubcategory, treeFromNodes } from "@/domain/categories";
 import { interpretText } from "@/domain/interpret";
 import { criteriaSummary, deriveMonitorStatus } from "@/domain/monitors";
 import { filterOffers, sortOffers } from "@/domain/offers";
@@ -142,7 +142,7 @@ export function createMockServices(opts: MockOptions = {}): Services {
   };
 
   function buildMonitor(d: MonitorDraft, prev?: Monitor): Monitor {
-    const found = findSubcategory(d.subcategoryId);
+    const found = findSubcategory(d.subcategoryId, treeFromNodes(categoriesNow()));
     const sources = allStores().filter((s) => d.storeIds.includes(s.id));
     const paused = prev?.status === "paused";
     const st = deriveMonitorStatus(paused, sources);
@@ -164,7 +164,7 @@ export function createMockServices(opts: MockOptions = {}): Services {
   function validateDraft(d: MonitorDraft) {
     if (!d.name.trim()) throw new ServiceError("Preencha o nome do monitoramento.", "VALIDATION");
     if (d.name.length > 60) throw new ServiceError("O nome pode ter até 60 caracteres.", "VALIDATION");
-    if (!findSubcategory(d.subcategoryId)) throw new ServiceError("Escolha uma subcategoria.", "VALIDATION");
+    if (!findSubcategory(d.subcategoryId, treeFromNodes(categoriesNow()))) throw new ServiceError("Escolha uma subcategoria.", "VALIDATION");
     const usable = allStores().filter((s) => d.storeIds.includes(s.id) && s.supportStatus !== "unavailable");
     if (!usable.length) throw new ServiceError("Selecione pelo menos uma fonte disponível.", "VALIDATION");
   }

@@ -4,7 +4,7 @@
  * adapters, can_be_required); aqui só decidimos visibilidade, suporte pelas lojas e validação por etapa.
  */
 import { criteriaJsonSchema, parseCriteria } from "@achados/shared";
-import { findSubcategory } from "./categories";
+import { findSubcategory, type CategoryDef } from "./categories";
 import type { CategorySchema, MonitorDraft, Store } from "./types";
 import { SCHEMA_TO_CRITERIA_KIND } from "./types";
 
@@ -177,12 +177,12 @@ export function supportMessage(f: FieldDef, s: Support, required: boolean): stri
 export const hasValue = (v: unknown) => v !== undefined && v !== null && v !== "" && v !== false && !(Array.isArray(v) && v.length === 0);
 
 /** Validação por etapa: mensagem pt-BR do primeiro problema, ou null. */
-export function validateStep(step: WizardStep, d: MonitorDraft, stores: Store[]): string | null {
+export function validateStep(step: WizardStep, d: MonitorDraft, stores: Store[], tree?: CategoryDef[]): string | null {
   switch (step) {
     case 1:
       return d.categoryId ? null : "Escolha uma categoria.";
     case 2:
-      return findSubcategory(d.subcategoryId) ? null : "Escolha uma subcategoria.";
+      return findSubcategory(d.subcategoryId, tree) ? null : "Escolha uma subcategoria.";
     case 3:
       if (!d.name.trim()) return "Preencha o nome do monitoramento.";
       if (d.name.trim().length > 60) return "O nome pode ter até 60 caracteres.";

@@ -148,10 +148,13 @@ test.describe("acessibilidade (axe, WCAG 2.2 AA)", () => {
     await page.waitForLoadState("networkidle"); // hidratação concluída
     const opener = page.getByRole("button", { name: "Abrir sheet" });
     // pelo teclado: é o fluxo em que o foco precisa voltar ao gatilho
-    await opener.focus();
-    await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Dois descontos diferentes" });
-    await expect(dialog).toBeVisible();
+    // repete até a hidratação ligar o botão (networkidle não garante hidratação sob carga)
+    await expect(async () => {
+      await opener.focus();
+      await page.keyboard.press("Enter");
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await axe(page);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
@@ -161,8 +164,10 @@ test.describe("acessibilidade (axe, WCAG 2.2 AA)", () => {
   test("diálogo destrutivo foca a ação segura", async ({ page }) => {
     await page.goto("/dev/ui");
     await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: "Abrir diálogo destrutivo" }).click();
-    await expect(page.getByRole("alertdialog")).toBeVisible();
+    await expect(async () => {
+      await page.getByRole("button", { name: "Abrir diálogo destrutivo" }).click();
+      await expect(page.getByRole("alertdialog")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Cancelar" })).toBeFocused();
   });
 });

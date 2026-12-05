@@ -57,10 +57,12 @@ test("manifesto e service worker publicados", async ({ request }) => {
   const j = await m.json();
   expect(j).toMatchObject({ name: "Achados", display: "standalone", start_url: "/achados", lang: "pt-BR" });
   expect(j.icons.some((i: { purpose?: string }) => i.purpose === "maskable")).toBe(true);
+  expect(j.shortcuts.map((x: { url: string }) => x.url)).toEqual(["/monitores/novo", "/achados"]);
   const sw = await request.get("/serwist/sw.js");
   expect(sw.ok()).toBe(true);
   expect(sw.headers()["service-worker-allowed"]).toBe("/");
   const body = await sw.text();
   expect(body).toContain("notificationclick");
   expect(body).toContain("/offline");
+  expect(body).toContain("pushsubscriptionchange");
 });

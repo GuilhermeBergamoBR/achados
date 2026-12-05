@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { RealtimeSync } from "@/data/realtime";
+import { PushResync, RealtimeSync } from "@/data/realtime";
 import { hasSession } from "@/lib/auth";
 import { dataSource, getSupabase } from "@/lib/supabase/client";
 
@@ -39,6 +39,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       {real && <RealtimeSync />}
+      {real && <PushResync />}
       {children}
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDownUp, Bell, Radar, RefreshCw, SearchCheck, SearchX, Store as StoreIcon, UsersRound } from "lucide-react";
+import { PullToRefresh } from "@/components/patterns/pull-to-refresh";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -92,6 +93,7 @@ export function FeedView() {
           </Link>
         }
       />
+      <PullToRefresh onRefresh={() => feed.refetch()} />
       <Main className="gap-4">
         <div className="flex flex-col gap-2">
           <ChipRow label="Categorias">

@@ -20,5 +20,10 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // atalhos do ícone (Android: toque longo). O iOS ignora.
+    shortcuts: [
+      { name: "Novo monitoramento", short_name: "Novo", url: "/monitores/novo", icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] },
+      { name: "Achados", short_name: "Achados", url: "/achados", icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] },
+    ],
   };
 }

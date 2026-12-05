@@ -72,6 +72,29 @@ test.describe("feed", () => {
   });
 });
 
+test("puxar para atualizar (toque, com a página no topo)", async ({ page }) => {
+  await ready(page, "/achados");
+  const ind = page.getByTestId("pull-indicator");
+  await expect(ind).toHaveCSS("opacity", "0");
+  const touch = (type: string, y: number) =>
+    page.evaluate(
+      ([t, yy]) => {
+        const ev = new Event(t as string, { bubbles: true, cancelable: true }) as Event & { touches: { clientY: number }[] };
+        Object.defineProperty(ev, "touches", { value: t === "touchend" ? [] : [{ clientY: yy }] });
+        window.dispatchEvent(ev);
+      },
+      [type, y] as const,
+    );
+  await touch("touchstart", 100);
+  await touch("touchmove", 320);
+  await expect(ind).toHaveCSS("opacity", "1");
+  const refetch = page.waitForResponse(() => true, { timeout: 1500 }).catch(() => null); // mock: sem rede; basta não quebrar
+  await touch("touchend", 0);
+  await refetch;
+  await expect(ind).toHaveCSS("opacity", "0", { timeout: 5000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Achados" })).toBeVisible();
+});
+
 test.describe("detalhe do achado", () => {
   test("preço, descontos real × anunciado, evidências, histórico, critérios e lojas", async ({ page }) => {
     await ready(page, "/achados/offer-001");

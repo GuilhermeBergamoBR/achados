@@ -14,9 +14,9 @@ import { StickyActionBar, StickyActionBarSpacer } from "@/components/patterns/st
 import { useToast } from "@/components/patterns/toast";
 import { Button, buttonVariants } from "@/components/primitives/button";
 import { Skeleton } from "@/components/primitives/skeleton";
-import { useMonitor, useMonitorMutations, useNotificationSettings, useSession, useStores } from "@/data/hooks";
+import { useCategories, useMonitor, useMonitorMutations, useNotificationSettings, useSession, useStores } from "@/data/hooks";
 import { useOnline } from "@/data/online";
-import { findSubcategory } from "@/domain/categories";
+import { findSubcategory, treeFromNodes } from "@/domain/categories";
 import type { MonitorDraft } from "@/domain/types";
 import { adaptToSchema, criteriaErrors, draftFromTemplate, draftKey, emptyDraft, TEMPLATES, validateStep, WIZARD_STEPS, type TemplateId, type WizardStep } from "@/domain/wizard";
 import { ServiceError } from "@/services/types";
@@ -48,6 +48,8 @@ export function WizardView({ monitorId }: { monitorId: string | null }) {
   const online = useOnline();
   const session = useSession();
   const stores = useStores();
+  const categories = useCategories();
+  const tree = useMemo(() => treeFromNodes(categories.data), [categories.data]);
   const settings = useNotificationSettings();
   const duplicateId = sp.get("duplicar");
   const source = useMonitor(monitorId ?? duplicateId);
@@ -113,14 +115,14 @@ export function WizardView({ monitorId }: { monitorId: string | null }) {
 
   // não deixa pular etapas inválidas pela URL
   useEffect(() => {
-    if (!draft || !stores.data) return;
+    if (!draft || !stores.data || categories.isPending) return;
     for (let s = 1; s < step; s++) {
-      if (validateStep(s as WizardStep, draft, stores.data)) {
+      if (validateStep(s as WizardStep, draft, stores.data, tree)) {
         router.replace(`?step=${s}` as never, { scroll: false });
         return;
       }
     }
-  }, [draft, stores.data, step, router]);
+  }, [draft, stores.data, step, router, tree, categories.isPending]);
 
   useEffect(() => {
     setStepError(null);
@@ -141,7 +143,7 @@ export function WizardView({ monitorId }: { monitorId: string | null }) {
   const next = () => {
     if (!draft || !stores.data) return;
     setAttempted(true);
-    const err = validateStep(step, draft, stores.data);
+    const err = validateStep(step, draft, stores.data, tree);
     if (err) {
       setStepError(err);
       requestAnimationFrame(() => errorRef.current?.focus());
@@ -169,7 +171,7 @@ export function WizardView({ monitorId }: { monitorId: string | null }) {
   };
   const chooseSubcategory = (id: string) => {
     if (!draft) return;
-    const found = findSubcategory(id);
+    const found = findSubcategory(id, tree);
     if (!found) return;
     setDraft(adaptToSchema({ ...draft, subcategoryId: id }, found.sub.schema));
   };
@@ -235,7 +237,7 @@ export function WizardView({ monitorId }: { monitorId: string | null }) {
             )}
 
             {step === 1 && <StepCategory value={draft.categoryId} onSelect={chooseCategory} />}
-            {step === 2 && <StepSubcategory categoryId={draft.categoryId} value={draft.subcategoryId} onSelect={chooseSubcategory} />}
+            {step === 2 && <StepSubcategory categoryId={draft.categoryId} value={draft.subcategoryId} onSelect={chooseSubcategory} tree={tree} />}
             {step === 3 && (
               <StepSearch
                 draft={draft}
@@ -247,7 +249,7 @@ export function WizardView({ monitorId }: { monitorId: string | null }) {
             {step === 4 && <StepStores draft={draft} onChange={setDraft} stores={stores.data} returnTo={editing ? `/monitores/${monitorId}/editar?step=4` : "/monitores/novo?step=4"} />}
             {step === 5 && <CriteriaForm draft={draft} onChange={setDraft} stores={stores.data.filter((s) => draft.storeIds.includes(s.id))} errors={fieldErrors} />}
             {step === 6 && <StepRecipients draft={draft} onChange={setDraft} household={session.data.household} settings={settings.data} pushEnabled={settings.data?.enabled ?? false} />}
-            {step === 7 && <StepReview draft={draft} stores={stores.data} household={session.data.household} onEdit={goto} />}
+            {step === 7 && <StepReview draft={draft} stores={stores.data} household={session.data.household} onEdit={goto} tree={tree} />}
 
             <StickyActionBarSpacer />
             <StickyActionBar>

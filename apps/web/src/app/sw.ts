@@ -6,6 +6,7 @@
 import { defaultCache } from "@serwist/turbopack/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { NetworkOnly, Serwist } from "serwist";
+import { clickTarget, notificationFor, parsePayload } from "../lib/sw-logic";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -28,56 +29,25 @@ const serwist = new Serwist({
 });
 serwist.addEventListeners();
 
-interface Payload {
-  v?: number;
-  title?: string;
-  body?: string;
-  url?: string;
-  image?: string;
-  tag?: string;
-  nid?: string;
-  kind?: string;
-  urgent?: boolean;
-  actions?: { action: string; title: string }[];
-}
-
 self.addEventListener("push", (event) => {
-  let p: Payload = {};
-  try {
-    p = event.data ? (event.data.json() as Payload) : {};
-  } catch {
-    p = { title: "Achados", body: event.data?.text() ?? "" };
-  }
-  const opts: NotificationOptions & { image?: string; actions?: { action: string; title: string }[]; renotify?: boolean } = {
-    body: p.body ?? "",
-    tag: p.tag,
-    renotify: !!p.urgent,
-    requireInteraction: !!p.urgent,
-    icon: "/icons/icon-192.png",
-    badge: "/icons/notification-badge-96.png",
-    data: { url: p.url ?? "/achados", nid: p.nid, kind: p.kind },
-  };
-  if (p.image) opts.image = p.image;
-  if (Array.isArray(p.actions)) opts.actions = p.actions.slice(0, 2).filter((a) => a.action === "up" || a.action === "down");
-  event.waitUntil(self.registration.showNotification(p.title ?? "Achados", opts));
+  const p = parsePayload(() => event.data?.json(), () => event.data?.text() ?? "");
+  const { title, options } = notificationFor(p);
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
-/** Só caminhos internos: um payload nunca leva a um site externo. */
-function internal(url: string): string {
-  try {
-    const u = new URL(url, self.location.origin);
-    return u.origin === self.location.origin ? u.pathname + u.search : "/achados";
-  } catch {
-    return "/achados";
-  }
-}
+// O navegador renovou/expirou a inscrição: inscreve de novo com a mesma chave. O worker não tem a sessão,
+// então o app registra o endpoint novo na próxima abertura (lib/push-sync.ts).
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const e = event as Event & { oldSubscription?: PushSubscription | null; waitUntil(p: Promise<unknown>): void };
+  const key = e.oldSubscription?.options.applicationServerKey;
+  if (!key) return;
+  e.waitUntil(self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch(() => undefined));
+});
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = (event.notification.data ?? {}) as { url?: string };
-  let target = internal(data.url ?? "/achados");
-  // 👍/👎: o worker não tem a sessão; o detalhe aplica o feedback (?fb=) e marca como lido (?n=)
-  if (event.action === "up" || event.action === "down") target += `${target.includes("?") ? "&" : "?"}fb=${event.action === "up" ? "like" : "dislike"}`;
+  const target = clickTarget(data.url, event.action, self.location.origin);
   event.waitUntil(
     (async () => {
       const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

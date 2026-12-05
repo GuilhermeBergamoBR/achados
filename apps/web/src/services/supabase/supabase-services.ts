@@ -3,6 +3,7 @@
  * Leitura direta das tabelas/views com RLS; escritas sensíveis por RPC; push e IA por rotas do servidor.
  */
 import { CATEGORY_TREE } from "@/domain/categories";
+import { rememberEndpoint, subscriptionBody, urlB64ToUint8 } from "@/lib/push-sync";
 import { idsFromRecipient } from "@/domain/household";
 import { interpretText } from "@/domain/interpret";
 import { criteriaSummary, deriveMonitorStatus } from "@/domain/monitors";
@@ -21,7 +22,6 @@ import {
   type SiteTest,
   type Store,
 } from "@/domain/types";
-import { detectPlatform } from "@/lib/platform";
 import { reaisToCents } from "@/lib/money";
 import { getSupabase, type Supa } from "@/lib/supabase/client";
 import { AuthRequiredError, NoHouseholdError, NotAvailableError, NotFoundError, OfflineError, ServiceError, type Services } from "../types";
@@ -270,12 +270,6 @@ export function createSupabaseServices(client: Supa = getSupabase()): Services {
     if (!res.ok) throw new ServiceError(json.error ?? "Algo não saiu como esperado.", json.code ?? String(res.status));
     return json;
   }
-  const b64 = (buf: ArrayBuffer | null) => (buf ? btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "");
-  const urlB64ToUint8 = (s: string) => {
-    const pad = "=".repeat((4 - (s.length % 4)) % 4);
-    const raw = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
-    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-  };
 
   // ---------------------------------------------------------------- serviços
   return {
@@ -619,11 +613,10 @@ export function createSupabaseServices(client: Supa = getSupabase()): Services {
         } catch {
           throw new ServiceError("A permissão foi concedida, mas não conseguimos conectar este aparelho.", "SUBSCRIBE_FAILED");
         }
-        const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
-        const r = await api("/api/push/inscricao", {
-          method: "POST",
-          body: { endpoint: sub.endpoint, p256dh: b64(sub.getKey("p256dh")), auth: b64(sub.getKey("auth")), platform },
-        });
+        const body = subscriptionBody(sub);
+        const platform = body.platform;
+        const r = await api("/api/push/inscricao", { method: "POST", body });
+        rememberEndpoint(sub.endpoint);
         return {
           id: String(r.id),
           name: platform === "ios" ? "iPhone" : platform === "android" ? "Android" : "Computador",
@@ -640,7 +633,10 @@ export function createSupabaseServices(client: Supa = getSupabase()): Services {
         const sub = await currentSubscription();
         const row = (await db.from("push_subscriptions").select("endpoint").eq("id", id).maybeSingle()).data as { endpoint: string } | null;
         await api("/api/push/inscricao", { method: "DELETE", body: { id } });
-        if (sub && row && sub.endpoint === row.endpoint) await sub.unsubscribe().catch(() => undefined);
+        if (sub && row && sub.endpoint === row.endpoint) {
+          rememberEndpoint(null);
+          await sub.unsubscribe().catch(() => undefined);
+        }
       },
       async sendTest(deviceId) {
         await api("/api/push/teste", { method: "POST", body: { deviceId } });
