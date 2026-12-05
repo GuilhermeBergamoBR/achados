@@ -65,7 +65,8 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  .route-enter {
+  /* só em navegação dentro do app: na primeira carga o conteúdo aparece direto (FCP/LCP) */
+  :root[data-navigated] .route-enter {
     animation: route-enter var(--app-duration-normal) var(--app-ease-enter);
   }
 }
