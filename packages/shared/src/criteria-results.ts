@@ -49,6 +49,9 @@ function formatExpected(v: unknown, meta: PropMeta): string {
 
 function observedValue(key: string, offer: EvalOffer, total: number, realDiscountPct: number | null): string | null {
   switch (key) {
+    case "preferred_brands":
+    case "avoid_brands":
+      return offer.brand ?? null;
     case "max_total_price":
     case "max_price_per_person":
     case "max_order_total":

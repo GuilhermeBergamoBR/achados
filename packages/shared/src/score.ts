@@ -64,6 +64,7 @@ export function computeRefs(
 
 export interface EvalOffer {
   title: string;
+  brand?: string | null;
   price: number;
   list_price?: number | null;
   shipping_cost?: number | null;
@@ -179,6 +180,23 @@ export function checkCommonCriteria(
   }
   if (has("require_coupon")) out.require_coupon = offer.coupon_code ? "met" : "failed";
   if (has("require_cashback")) out.require_cashback = (offer.cashback_pct ?? 0) > 0 ? "met" : "failed";
+  // marcas: compara com a marca da oferta e, sem ela, com o título (palavra inteira, sem acento/maiúscula)
+  const brandHit = (list: unknown): boolean | null => {
+    const names = (Array.isArray(list) ? list : []).map((x) => normBrand(String(x))).filter(Boolean);
+    if (!names.length) return null;
+    const b = offer.brand ? normBrand(offer.brand) : "";
+    const t = ` ${normBrand(offer.title)} `;
+    if (names.some((n) => (b && (b === n || b.startsWith(`${n} `))) || t.includes(` ${n} `))) return true;
+    return b ? false : null; // sem marca e sem menção no título: não dá para saber
+  };
+  if (Array.isArray(c.preferred_brands) && c.preferred_brands.length) {
+    const hit = brandHit(c.preferred_brands);
+    out.preferred_brands = hit === true ? "met" : hit === false ? "failed" : "unknown";
+  }
+  if (Array.isArray(c.avoid_brands) && c.avoid_brands.length) {
+    // "nunca são avisadas": só falha com a marca confirmada; marca desconhecida não bloqueia
+    out.avoid_brands = brandHit(c.avoid_brands) === true ? "failed" : "met";
+  }
   if (has("min_interest_free_installments"))
     out.min_interest_free_installments = known(offer.installments)
       ? offer.installments >= Number(c.min_interest_free_installments) && offer.installments_interest_free !== false ? "met" : "failed"
@@ -187,6 +205,8 @@ export function checkCommonCriteria(
 }
 
 export const CRITERION_LABEL: Record<string, string> = {
+  preferred_brands: "marca de preferência",
+  avoid_brands: "marca evitada",
   max_total_price: "preço máximo",
   min_real_discount_pct: "desconto real",
   below_lowest_seen: "menor preço já visto",
@@ -285,7 +305,7 @@ export function evaluateOffer(input: EvalInput): EvalResult {
   for (const [k, v] of Object.entries(checks)) {
     if (v === "met") met.push(k);
     if (v === "failed") failed.push(k);
-    if (required.has(k)) {
+    if (required.has(k) || (k === "avoid_brands" && v === "failed")) {
       if (v !== "met") requiredFailed.push(k);
     } else if (v !== "unknown") {
       prefEval++;
@@ -389,4 +409,9 @@ export function alertDecision(s: AlertState): { alert: boolean; why: string } {
   if (!s.urgent && s.watchLastAlertAt && s.now.getTime() - s.watchLastAlertAt.getTime() < s.cooldownMinutes * 60_000)
     return { alert: false, why: "cool-down do monitoramento" };
   return { alert: true, why: s.urgent ? "urgente" : "ok" };
+}
+
+/** "Philips Walita" → "philips walita"; sem acentos e pontuação. */
+export function normBrand(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }

@@ -158,7 +158,48 @@ describe("resultado por critério (contrato v2)", () => {
     expect(byKey.max_total_price).toMatchObject({ label: "Preço máximo total", expected: formatBRL(350), observed: formatBRL(289.9), result: "passed", required: true });
     expect(byKey.min_real_discount_pct).toMatchObject({ expected: "20%", result: "passed" });
     expect(byKey.min_interest_free_installments).toMatchObject({ result: "unknown", observed: null });
-    // o motor ainda não avalia marcas preferidas: aparece como não suportado, nunca como cumprido
-    expect(byKey.preferred_brands).toMatchObject({ result: "unsupported", expected: "Tramontina" });
+    // título sem marca e oferta sem campo de marca: não dá para saber
+    expect(byKey.preferred_brands).toMatchObject({ result: "unknown", expected: "Tramontina" });
+  });
+
+  it("critério que o motor não avalia aparece como não suportado, nunca como cumprido", async () => {
+    const { evaluateOffer } = await import("../src/index.ts");
+    const r = evaluateOffer({
+      offer: { title: "Voo MII → GRU", price: 500 } as never,
+      refs: { median30: null, samples30: 0, min90: null, samples90: 0, crossStoreMin: null, crossStoreCount: 0, max15dBefore: null } as never,
+      criteria: { max_stops: 0, required: [] },
+      criteriaKind: "flight",
+      sensitivity: "balanced",
+      now: new Date("2026-12-03T17:00:00Z"),
+    });
+    expect(r.criteriaResults.find((c) => c.key === "max_stops")).toMatchObject({ result: "unsupported" });
+  });
+});
+
+describe("critérios de marca", () => {
+  const now = new Date("2026-12-05T12:00:00Z");
+  const ev = (offer: { title: string; brand?: string | null }, criteria: Record<string, unknown>) =>
+    evaluateOffer({ offer: { price: 300, shipping_cost: 0, ...offer }, refs: refs(), criteria: { required: [], ...criteria }, sensitivity: "balanced", now });
+
+  it("marca de preferência: pela marca, pelo título, ou desconhecida", () => {
+    expect(ev({ title: "Air fryer 4L", brand: "Philips Walita" }, { preferred_brands: ["philips"] }).met).toContain("preferred_brands");
+    expect(ev({ title: "Fritadeira Mondial Família 4L" }, { preferred_brands: ["Mondial"] }).met).toContain("preferred_brands");
+    expect(ev({ title: "Air fryer 4L", brand: "Britânia" }, { preferred_brands: ["Mondial"] }).failed).toContain("preferred_brands");
+    const unk = ev({ title: "Air fryer 4L" }, { preferred_brands: ["Mondial"] });
+    expect(unk.criteriaResults.find((x) => x.key === "preferred_brands")?.result).toBe("unknown");
+    // não obrigatória: não bloqueia; obrigatória: bloqueia
+    expect(ev({ title: "Air fryer", brand: "Britânia" }, { preferred_brands: ["Mondial"] }).requiredFailed).toEqual([]);
+    expect(ev({ title: "Air fryer", brand: "Britânia" }, { preferred_brands: ["Mondial"], required: ["preferred_brands"] }).requiredFailed).toEqual(["preferred_brands"]);
+  });
+
+  it("marca evitada nunca é avisada (sem acento/maiúscula), e marca desconhecida não bloqueia", () => {
+    const r = ev({ title: "Air fryer Britânia BFR38", brand: null }, { avoid_brands: ["britania"] });
+    expect(r.requiredFailed).toEqual(["avoid_brands"]);
+    expect(r.passed).toBe(false);
+    expect(r.criteriaResults.find((x) => x.key === "avoid_brands")?.result).toBe("failed");
+    expect(ev({ title: "Air fryer Mondial", brand: "Mondial" }, { avoid_brands: ["Britânia"] }).met).toContain("avoid_brands");
+    expect(ev({ title: "Air fryer 4L" }, { avoid_brands: ["Britânia"] }).requiredFailed).toEqual([]);
+    // "LG" não casa com "lgbt" nem com parte de palavra
+    expect(ev({ title: "Monitor Algum 24" }, { avoid_brands: ["LG"] }).requiredFailed).toEqual([]);
   });
 });
