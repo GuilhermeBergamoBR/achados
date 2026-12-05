@@ -137,7 +137,8 @@ Decisões:
 
 **Inc. 8: Acabamento do PWA e qualidade**
 - *Feito (05/12/2026)*: o assistente usa a árvore de categorias da casa (subcategorias criadas aparecem; excluídas somem); atalhos no manifesto (Novo monitoramento, Achados); puxar para atualizar no feed (o botão continua como alternativa acessível); ressincronização da inscrição de push a cada abertura, sem reativar aparelho removido pela casa, e `pushsubscriptionchange` no service worker; lógica do service worker extraída e testada (notificação, destino do toque, 👍/👎, bloqueio de links externos); implementação dos serviços carregada sob demanda (Zod, dados de demonstração e Supabase fora do pacote inicial).
-- Lighthouse (mobile, 4G lento simulado, produção com sessão real, CPU calibrada para esta máquina): ver resultado registrado no commit do Inc. 8. Acessibilidade e boas práticas 100.
+- Lighthouse (mobile, 4G lento simulado, CPU calibrada para a máquina de medição): produção com sessão real e cache frio: `/achados` 99, `/monitores` 99, `/lojas` 100, `/ajustes` 100 (LCP 1,0–2,1 s); acessibilidade e boas práticas 100. `/entrar` não registrava pintura (o conteúdo entrava com animação a partir de opacidade 0 e era renderizado só no cliente); corrigido (casca pré-renderizada + animação só em navegação): 93 no build local.
+- Cuidado: rajadas de tráfego automatizado contra a produção (Lighthouse, curl em laço, navegador headless) acionam o "Security Checkpoint" padrão da Vercel para clientes automatizados. Navegadores reais passam sozinhos; medições automáticas ficam bloqueadas por um tempo.
 
 **Inc. 9: Motor avalia marcas**
 - *Feito (05/12/2026)*: `preferred_brands` e `avoid_brands` avaliados (contrato v2.2). Viagens e delivery continuam `unsupported` até existir fonte desses tipos.
