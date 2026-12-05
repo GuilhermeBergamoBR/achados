@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { LoginView } from "./login-view";
+import { LoginFromUrl, LoginShell } from "./login-view";
 
 export const metadata: Metadata = { title: "Entrar" };
 
 export default function Page() {
   return (
-    <Suspense>
-      <LoginView />
+    <Suspense fallback={<LoginShell />}>
+      <LoginFromUrl />
     </Suspense>
   );
 }

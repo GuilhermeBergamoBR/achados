@@ -3,6 +3,8 @@
 import { KeyRound, Mail, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+
+const NO_PARAMS = new URLSearchParams();
 import { useEffect, useState, type FormEvent } from "react";
 import { AuthBrand, AuthIllustration } from "@/components/domain/auth-layout";
 import { Main } from "@/components/layout/app-shell";
@@ -18,9 +20,18 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 const COOLDOWN_S = 60;
 
 /** Login sem senha (screens §1A/1B) + código para o app instalado (sessão do navegador ≠ app no iPhone). */
-export function LoginView() {
+/** Lê a URL (precisa de Suspense). */
+export function LoginFromUrl() {
+  return <LoginView params={useSearchParams()} />;
+}
+
+/** Sem parâmetros: é o que o servidor pré-renderiza (a tela aparece antes do JavaScript). */
+export function LoginShell() {
+  return <LoginView params={NO_PARAMS} />;
+}
+
+function LoginView({ params }: { params: URLSearchParams | ReturnType<typeof useSearchParams> }) {
   const router = useRouter();
-  const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const online = useOnline();
   const real = dataSource() === "supabase";
