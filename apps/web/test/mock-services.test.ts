@@ -38,8 +38,8 @@ describe("mock: dados do screens.md", () => {
     const by = (id: string) => stores.find((s) => s.id === id)!;
     expect(by("promobit").supportStatus).toBe("supported");
     expect(by("havan").supportStatus).toBe("supported");
-    expect(by("amazon").supportStatus).toBe("unavailable");
-    expect(by("ifood").supportStatus).toBe("unavailable");
+    expect(by("loja-do-centro").supportStatus).toBe("unavailable");
+    expect(by("ifood").supportStatus).toBe("partial");
     // capacidades lidas dos metadados dos schemas Zod do motor
     expect(by("promobit").supportedCriteria).toEqual(expect.arrayContaining(["max_total_price", "free_shipping", "require_coupon"]));
     expect(by("promobit").supportedCriteria).not.toContain("min_rating");
@@ -65,11 +65,11 @@ describe("mock: mutações persistem no aparelho", () => {
     expect((await s.monitors.list()).some((x) => x.id === m.id)).toBe(false);
   });
   it("não cria sem fonte utilizável nem sem nome", async () => {
-    await expect(make().monitors.create(draft({ storeIds: ["amazon"] }))).rejects.toThrow("pelo menos uma fonte");
+    await expect(make().monitors.create(draft({ storeIds: ["loja-do-centro"] }))).rejects.toThrow("pelo menos uma fonte");
     await expect(make().monitors.create(draft({ name: " " }))).rejects.toBeInstanceOf(ServiceError);
   });
   it("monitor com fonte indisponível fica 'Com atenção'", async () => {
-    const m = await make().monitors.create(draft({ storeIds: ["havan", "amazon"] }));
+    const m = await make().monitors.create(draft({ storeIds: ["havan", "loja-do-centro"] }));
     expect(m.status).toBe("degraded");
   });
   it("interpretação usa as regras; sem nada reconhecível → indisponível", async () => {

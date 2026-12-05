@@ -41,7 +41,7 @@ test.describe("lojas e sites", () => {
     await expect(page.getByText(/Preço: verificado/)).toBeAttached();
     await expect(page.getByRole("link", { name: "Panelas para casa" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remover fonte" })).toHaveCount(0);
-    await ready(page, "/lojas/amazon");
+    await ready(page, "/lojas/loja-do-centro");
     await expect(page.getByText("Indisponível", { exact: true })).toBeVisible();
     await expect(page.getByText("Por enquanto, nada: esta fonte ainda não é monitorada.")).toBeVisible();
     await ready(page, "/lojas/nao-existe");

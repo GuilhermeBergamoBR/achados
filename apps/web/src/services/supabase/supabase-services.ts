@@ -666,7 +666,7 @@ export function createSupabaseServices(client: Supa = getSupabase()): Services {
           };
         });
         const failing = sources.filter((x) => x.status === "failing").length;
-        const PROVIDER: Record<string, [string, string]> = { anthropic: ["IA (Claude)", "chamadas"], apify: ["Apify (Instagram)", "execuções"], serpapi: ["SerpApi", "buscas"], github_actions: ["GitHub Actions", "minutos"] };
+        const PROVIDER: Record<string, [string, string]> = { anthropic: ["IA (Claude)", "chamadas"], apify: ["Apify (Instagram, Mercado Livre, voos)", "itens"], serpapi: ["SerpApi", "buscas"], github_actions: ["GitHub Actions", "minutos"] };
         const q = ((must(quotas) as { provider: string; units: number; limit_units: number | null; cost_usd: number | null }[]) ?? []).map((r) => ({
           label: PROVIDER[r.provider]?.[0] ?? r.provider,
           used: Number(r.units),

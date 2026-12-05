@@ -10,6 +10,7 @@ export const ADAPTER_IDS = [
   "amazon",
   "travelpayouts",
   "serpapi_flights",
+  "google_flights",
   "serpapi_hotels",
   "melhores_destinos",
   "ifood",

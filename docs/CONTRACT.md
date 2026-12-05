@@ -280,22 +280,25 @@ Helpers: `DeepLinks.match()`, `DeepLinks.digest()` etc. em `@achados/shared`.
 
 | id | Status | Fase |
 |---|---|---|
-| `promobit` | suportado (API JSON pública: recentes + busca) | 1 ✅ |
+| `promobit` | suportado (API JSON pública: recentes + busca + lista por loja) | 1 ✅ |
 | `havan_site` | suportado (HTML `data-price-*`; a Cloudflare às vezes bloqueia) | 1 ✅ |
 | `havan_instagram` | suportado (Apify + visão do LLM) | 1 ✅ (depende de `APIFY_TOKEN`/`ANTHROPIC_API_KEY`) |
-| `pelando` | suportado (sitemap + página SSR) | 2 |
-| `mercadolivre` | parcial (só catálogo via API oficial) | 2 |
-| `amazon` | parcial (agregadores + página do produto) | 2 |
-| `travelpayouts`, `serpapi_flights`, `melhores_destinos` | passagens | 2 |
-| `serpapi_hotels`, `generic`, `ifood` | pacotes, genérico, delivery | 3 |
+| `pelando` | suportado (props Astro de `/recentes` e `/busca/<termo>`; temperatura) | 2 ✅ |
+| `melhores_destinos` | suportado (RSS; preço "a partir de" por pessoa, `attributes.price_basis = "per_person"`) | 2 ✅ |
+| `amazon` | parcial (busca do site; com verificação de robô a rodada falha, sem contornar) | 2 ✅ |
+| `mercadolivre` | suportado (Apify `riseandcode~apify-mercadolivre-search`, 1×/dia por monitoramento) | 2 ✅ (depende de `APIFY_TOKEN`) |
+| `google_flights` | suportado (Apify `lergassy~google-flights-scraper`, 12 h, monitoramentos de voo com destino). Também atende os sites Azul, Decolar e Skyscanner (`partial`) | 2 ✅ (depende de `APIFY_TOKEN`) |
+| `ifood` | parcial (promoções do iFood no Promobit e no Pelando; mantém a fonte original) | 2 ✅ |
+| `travelpayouts`, `serpapi_flights`, `serpapi_hotels`, `generic` | não implementados | 3 |
 
-v2: o seed de `sites` reflete o estado **real**. Só Promobit e Havan estão ativos; os demais aparecem como `unavailable` com motivo até a fase do motor que os implementa.
+v2.3: todos os sites do catálogo têm adaptador. Ofertas do Google Flights trazem `attributes.flight` (`origin`, `destination`, `depart_date`, `return_date`, `passengers`, `stops`, `duration_min`, `max_layover_min`, `airlines`, `airline_codes`, `cabin`); o preço é o **total** para todos os passageiros.
 
 A lista exibida ao usuário vem de `sites` (com `support_status`, `status_reason` e `alternative`).
 
 ---
 
 ## 10. Changelog
+- **v2.3 (2026-12-05)**: novas fontes (tabela §9) e id `google_flights` em `ADAPTER_IDS`. O motor avalia critérios de voo/pacote (`max_price_per_person` = total ÷ passageiros ou preço por pessoa editorial, `budget_total`, rota, datas/janela, noites, passageiros, cabine, `max_stops`, `max_duration_hours`, `max_layover_hours`, `airlines_include`/`airlines_exclude`; sem dados do voo = `unknown`) e de delivery (`max_order_total`, `free_delivery`, `min_discount_pct`). Voo cotado só é relevante para monitoramentos de voo da mesma rota. Critérios de hotel seguem `unsupported`.
 - **v2.2 (2026-12-05)**: o motor passa a avaliar `preferred_brands` (marca da oferta ou título; sem marca = `unknown`; obrigatória só se estiver em `required`) e `avoid_brands` (marca confirmada = descarta sempre, mesmo fora de `required`; marca desconhecida não bloqueia). `criteria_results.observed` mostra a marca. Critérios de viagem e delivery seguem `unsupported` até existirem fontes desses tipos.
 - **v2.1 (2026-12-04)**: acesso do PWA. `bootstrap_household` aceita código de acesso; `get_invite`; passagem de sessão (`login_transfers`, `create_login_transfer`, `consume_login_transfer`); Realtime em `matches`/`notifications`/`site_tests`; correção do `copy_category_tree` sob `pg_safeupdate`.
 - **v2 (2026-12-04)**: contrato do PWA do design. Categorias por casa (8 raízes do design, ícones Lucide, `delete_category`); frequência, limite e arquivamento por monitoramento; preferências `enabled`/`quiet_enabled`/`allow_urgent_in_quiet`/`lockscreen_details`, padrões 5/dia e silêncio 22–08, limite contando resumos; `matches.criteria_results`; `match_feedback`; `digest_due_at` por item; convites com e-mail e limite de 2; `site_tests.stage`; catálogo de fontes com o estado real.

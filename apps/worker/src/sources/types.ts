@@ -38,7 +38,11 @@ export interface SourceAdapter {
   search?(watch: WatchRow, ctx: SourceContext): Promise<OfferInput[]>;
   fetchProduct?(url: string, ctx: SourceContext): Promise<OfferInput | null>;
   health(ctx: SourceContext): Promise<HealthResult>;
+  /** monitoramentos que a busca atende (padrão: os que têm texto de busca) */
+  accepts?(watch: WatchRow): boolean;
 }
+
+export const acceptsWatch = (a: SourceAdapter, w: WatchRow) => (a.accepts ? a.accepts(w) : !!searchText(w));
 
 /** Texto de busca de um monitoramento: consulta livre ou palavras-chave (alternativas "a|b" → primeira). */
 export function searchText(w: Pick<WatchRow, "query_text" | "keywords">): string | null {

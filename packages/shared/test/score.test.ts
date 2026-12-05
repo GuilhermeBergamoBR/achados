@@ -165,14 +165,14 @@ describe("resultado por critério (contrato v2)", () => {
   it("critério que o motor não avalia aparece como não suportado, nunca como cumprido", async () => {
     const { evaluateOffer } = await import("../src/index.ts");
     const r = evaluateOffer({
-      offer: { title: "Voo MII → GRU", price: 500 } as never,
+      offer: { title: "Hotel em Salvador", price: 500 } as never,
       refs: { median30: null, samples30: 0, min90: null, samples90: 0, crossStoreMin: null, crossStoreCount: 0, max15dBefore: null } as never,
-      criteria: { max_stops: 0, required: [] },
-      criteriaKind: "flight",
+      criteria: { min_stars: 4, required: [] },
+      criteriaKind: "hotel",
       sensitivity: "balanced",
       now: new Date("2026-12-03T17:00:00Z"),
     });
-    expect(r.criteriaResults.find((c) => c.key === "max_stops")).toMatchObject({ result: "unsupported" });
+    expect(r.criteriaResults.find((c) => c.key === "min_stars")).toMatchObject({ result: "unsupported" });
   });
 });
 
@@ -201,5 +201,55 @@ describe("critérios de marca", () => {
     expect(ev({ title: "Air fryer 4L" }, { avoid_brands: ["Britânia"] }).requiredFailed).toEqual([]);
     // "LG" não casa com "lgbt" nem com parte de palavra
     expect(ev({ title: "Monitor Algum 24" }, { avoid_brands: ["LG"] }).requiredFailed).toEqual([]);
+  });
+});
+
+describe("critérios de voo e delivery", () => {
+  const flight = {
+    title: "Voo GRU → SSA",
+    price: 1280, // total, 2 pessoas
+    attributes: {
+      flight: { origin: "GRU", destination: "SSA", depart_date: "2027-02-10", return_date: "2027-02-17", passengers: 2, adults: 2, cabin: "economy", stops: 0, duration_min: 140, max_layover_min: 0, airlines: ["LATAM"], airline_codes: ["LA"] },
+    },
+  };
+  const crit = { origins: ["GRU", "CGH"], destinations: ["SSA"], round_trip: true, date_mode: "fixed", depart_date: "2027-02-10", return_date: "2027-02-17", adults: 2, children: 0, max_stops: 0, max_price_per_person: 700, airlines_exclude: ["Azul"], required: ["max_price_per_person", "max_stops"] };
+  const run = (offer: object, criteria: Record<string, unknown>, kind: "flight" | "delivery" = "flight") =>
+    evaluateOffer({ offer: offer as never, refs: refs(), criteria, sensitivity: "aggressive", criteriaKind: kind, now: new Date("2026-12-05T12:00:00Z") });
+
+  it("preço por pessoa = total ÷ passageiros; rota, datas, escalas e companhia avaliadas", () => {
+    const r = run(flight, crit);
+    expect(r.requiredFailed).toEqual([]);
+    const byKey = Object.fromEntries(r.criteriaResults.map((c) => [c.key, c]));
+    expect(byKey.max_price_per_person).toMatchObject({ result: "passed", observed: expect.stringMatching(/640/) });
+    expect(byKey.max_stops).toMatchObject({ result: "passed", observed: "Direto" });
+    expect(byKey.origins?.result).toBe("passed");
+    expect(byKey.airlines_exclude?.result).toBe("passed");
+    expect(r.criteriaResults.some((c) => c.result === "unsupported")).toBe(false);
+  });
+
+  it("acima do preço por pessoa ou com escala: falha o obrigatório", () => {
+    expect(run({ ...flight, price: 1600 }, crit).requiredFailed).toContain("max_price_per_person");
+    const withStop = { ...flight, attributes: { flight: { ...flight.attributes.flight, stops: 1 } } };
+    expect(run(withStop, crit).requiredFailed).toContain("max_stops");
+  });
+
+  it("companhia evitada falha", () => {
+    const azul = { ...flight, attributes: { flight: { ...flight.attributes.flight, airlines: ["Azul"], airline_codes: ["AD"] } } };
+    expect(run(azul, crit).failed).toContain("airlines_exclude");
+  });
+
+  it("promoção editorial (por pessoa) sem dados do voo: preço avaliado, resto não dá para saber", () => {
+    const md = { title: "Voos para Salvador a partir de R$ 583", price: 583, attributes: { price_basis: "per_person" } };
+    const r = run(md, crit);
+    const byKey = Object.fromEntries(r.criteriaResults.map((c) => [c.key, c.result]));
+    expect(byKey.max_price_per_person).toBe("passed");
+    expect(byKey.max_stops).toBe("unknown");
+    expect(r.requiredFailed).toEqual(["max_stops"]);
+  });
+
+  it("delivery: valor do pedido, entrega grátis e desconto", () => {
+    const r = run({ title: "Cupom iFood pizza", price: 40, list_price: 80, shipping_cost: 0 }, { max_order_total: 50, free_delivery: true, min_discount_pct: 30, required: ["max_order_total"] }, "delivery");
+    expect(r.requiredFailed).toEqual([]);
+    expect(r.met).toEqual(expect.arrayContaining(["max_order_total", "free_delivery", "min_discount_pct"]));
   });
 });

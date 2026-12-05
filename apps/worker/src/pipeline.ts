@@ -5,7 +5,7 @@
 import {
   alertDecision,
   canonicalUrl,
-  checkQuery,
+  matchWatch,
   computeRefs,
   evaluateOffer,
   extractModel,
@@ -20,7 +20,7 @@ import {
 import { db, getLimits, loadActiveWatches, must, type ProfileRow, type SourceHealthRow, type WatchRow } from "./db.ts";
 import { log, errMsg } from "./log.ts";
 import { ADAPTERS, adaptersForWatch } from "./sources/registry.ts";
-import { searchText, type SourceAdapter, type SourceContext } from "./sources/types.ts";
+import { acceptsWatch, type SourceAdapter, type SourceContext } from "./sources/types.ts";
 import { enqueueMatch, loadPrefs, runDispatcher } from "./notify/dispatcher.ts";
 import { checkSourceAlerts, recordSourceResult } from "./health.ts";
 import { env } from "./env.ts";
@@ -80,7 +80,7 @@ export async function runTick(opts: TickOptions) {
       if (sourceDue && a.feed) jobs.push({ run: () => a.feed!(ctx) });
       if (a.search) {
         for (const w of watches) {
-          if (!searchText(w) || !adaptersForWatch(w, siteAdapter).includes(a)) continue;
+          if (!acceptsWatch(a, w) || !adaptersForWatch(w, siteAdapter).includes(a)) continue;
           const watchDue = new Date(w.next_due_at) <= now || !w.last_checked_at;
           if ((sourceDue && watchDue) || !w.last_checked_at || opts.onlySource) jobs.push({ watch: w, run: () => a.search!(w, ctx) });
         }
@@ -96,7 +96,7 @@ export async function runTick(opts: TickOptions) {
         let res: unknown[] = [];
         let err: string | null = null;
         try {
-          res = await withTimeout(job.run(), a.id === "havan_instagram" ? 8 * MIN : 2 * MIN, a.id);
+          res = await withTimeout(job.run(), a.capabilities.cost.provider === "apify" ? 8 * MIN : 2 * MIN, a.id);
           ok++;
         } catch (e) {
           err = errMsg(e);
@@ -184,7 +184,7 @@ export async function processOffers(collected: Collected[], watches: WatchRow[],
   const relevant = new Map<string, Collected>();
   for (const [k, c] of uniq) {
     for (const w of watches) {
-      const q = checkQuery(w, c.offer);
+      const q = matchWatch(w, c.offer);
       if (q.ok) {
         pairs.push({ c, w, relevance: q.relevance });
         relevant.set(k, c);

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { field } from "./meta.ts";
 
-const FLIGHT_ADAPTERS = ["travelpayouts", "serpapi_flights", "melhores_destinos", "promobit", "pelando"] as const;
-const LIVE_FLIGHT = ["serpapi_flights"] as const;
+const FLIGHT_ADAPTERS = ["travelpayouts", "serpapi_flights", "google_flights", "melhores_destinos", "promobit", "pelando"] as const;
+const LIVE_FLIGHT = ["serpapi_flights", "google_flights"] as const;
 const IATA = z.string().regex(/^[A-Z]{3}$/, "Código IATA de 3 letras");
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data AAAA-MM-DD");
 
@@ -44,7 +44,7 @@ export const flightCriteriaShape = {
   }),
   max_stops: field(z.number().int().min(0).max(3).optional(), {
     label: "Escalas (máx.)",
-    adapters: ["travelpayouts", "serpapi_flights"],
+    adapters: ["travelpayouts", "serpapi_flights", "google_flights"],
     can_be_required: true,
     group: "Preço e condições",
   }),
@@ -111,7 +111,7 @@ export const FlightCriteria = z.object(flightCriteriaShape).superRefine((v, ctx)
 });
 export type FlightCriteria = z.infer<typeof FlightCriteria>;
 
-const PACKAGE_ADAPTERS = ["generic", "serpapi_flights", "serpapi_hotels", "promobit", "pelando", "melhores_destinos"] as const;
+const PACKAGE_ADAPTERS = ["generic", "serpapi_flights", "google_flights", "serpapi_hotels", "promobit", "pelando", "melhores_destinos"] as const;
 
 export const packageCriteriaShape = {
   ...flightCriteriaShape,

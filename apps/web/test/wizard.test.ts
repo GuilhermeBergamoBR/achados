@@ -67,7 +67,7 @@ describe("validação por etapa", () => {
     const d = emptyDraft();
     expect(validateStep(2, d, all)).toBe("Escolha uma subcategoria.");
     expect(validateStep(3, { ...d, subcategoryId: "cozinha" }, all)).toBe("Preencha o nome do monitoramento.");
-    expect(validateStep(4, { ...d, storeIds: ["amazon"] }, all)).toBe("Selecione pelo menos uma fonte disponível.");
+    expect(validateStep(4, { ...d, storeIds: ["loja-do-centro"] }, all)).toBe("Selecione pelo menos uma fonte disponível.");
     const t = draftFromTemplate("panelas");
     for (const s of [1, 2, 3, 4, 5, 6, 7] as const) expect(validateStep(s, t, all), `etapa ${s}`).toBeNull();
   });

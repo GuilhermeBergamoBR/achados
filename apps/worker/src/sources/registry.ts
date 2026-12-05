@@ -1,11 +1,17 @@
 import { promobit } from "./promobit.ts";
 import { havanSite } from "./havan-site.ts";
 import { havanInstagram } from "./havan-instagram.ts";
+import { pelando } from "./pelando.ts";
+import { melhoresDestinos } from "./melhores-destinos.ts";
+import { amazon } from "./amazon.ts";
+import { mercadolivre } from "./mercadolivre.ts";
+import { googleFlights } from "./google-flights.ts";
+import { ifood } from "./ifood.ts";
 import type { SourceAdapter } from "./types.ts";
 import type { WatchRow } from "../db.ts";
 
-/** Fontes implementadas (Fase 1). As demais entram nas fases 2 e 3. */
-export const ADAPTERS: SourceAdapter[] = [promobit, havanSite, havanInstagram];
+/** Fontes implementadas. Sites sem adaptador próprio (Azul, Decolar, Skyscanner) usam o do Google Flights. */
+export const ADAPTERS: SourceAdapter[] = [promobit, pelando, havanSite, havanInstagram, amazon, mercadolivre, melhoresDestinos, googleFlights, ifood];
 
 export const adapterById = (id: string) => ADAPTERS.find((a) => a.id === id);
 

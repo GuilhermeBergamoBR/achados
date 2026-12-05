@@ -85,7 +85,7 @@ test.describe("assistente de criação", () => {
 
     // etapa 4: lojas com status real; indisponível desabilitada
     await expect(page.getByText("Etapa 4 de 7 · Lojas")).toBeVisible();
-    await expect(page.getByRole("checkbox", { name: /Amazon/ })).toBeDisabled();
+    await expect(page.getByRole("checkbox", { name: /Loja do Centro/ })).toBeDisabled();
     await cont(page).click();
     await expect(page.getByText("Selecione pelo menos uma fonte disponível.")).toBeVisible();
     await page.getByRole("checkbox", { name: /^Havan Suportado/ }).click();

@@ -6,6 +6,7 @@ import { formatBRL, totalCost } from "./normalize.ts";
 import type { Sensitivity } from "./schemas.ts";
 import type { CriteriaKind } from "./criteria/index.ts";
 import { buildCriteriaResults, type CriterionResultItem } from "./criteria-results.ts";
+import { checkDeliveryCriteria, checkFlightCriteria, isFlightKind } from "./flight.ts";
 
 export interface PricePoint {
   price: number;
@@ -82,6 +83,7 @@ export interface EvalOffer {
   condition?: string | null;
   store?: string | null;
   source?: string;
+  attributes?: Record<string, unknown> | null;
   local_store?: boolean | null;
   flash?: boolean | null;
   expires_at?: string | null;
@@ -295,7 +297,12 @@ export function evaluateOffer(input: EvalInput): EvalResult {
   bd.urgency = offer.flash ? 5 : expiresInH != null && expiresInH <= 24 && expiresInH > 0 ? 4 : 0;
 
   // ---- critérios
-  const checks = checkCommonCriteria(offer, total, refs, criteria);
+  const kind = input.criteriaKind ?? "common";
+  const checks = {
+    ...checkCommonCriteria(offer, total, refs, criteria),
+    ...(isFlightKind(kind) ? checkFlightCriteria(offer, total, criteria) : {}),
+    ...(kind === "delivery" || kind === "grocery" ? checkDeliveryCriteria(offer, total, criteria) : {}),
+  };
   const required = new Set(Array.isArray(criteria.required) ? (criteria.required as string[]) : ["max_total_price", "condition"]);
   const met: string[] = [];
   const failed: string[] = [];

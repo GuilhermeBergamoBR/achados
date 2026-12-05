@@ -83,6 +83,19 @@ export function mapPromobit(o: PromobitOffer): OfferInput | null {
   };
 }
 
+export async function promobitSearch(q: string): Promise<OfferInput[]> {
+  const r = await fetchJson<{ active_offers?: PromobitOffer[] }>(`${API}/search?q=${encodeURIComponent(q)}`, { minIntervalMs: 1500 });
+  if (!r || !Array.isArray(r.active_offers)) throw new Error("Promobit: formato inesperado na busca");
+  return r.active_offers.map(mapPromobit).filter((x): x is OfferInput => !!x);
+}
+
+/** Ofertas recentes de uma loja (ex.: "ifood"); encerradas ficam de fora no mapeamento. */
+export async function promobitStoreOffers(slug: string): Promise<OfferInput[]> {
+  const r = await fetchJson<{ offers?: PromobitOffer[] }>(`${API}/stores/${encodeURIComponent(slug)}/offers?limit=50`, { minIntervalMs: 1500 });
+  if (!r || !Array.isArray(r.offers)) throw new Error("Promobit: formato inesperado (ofertas da loja)");
+  return r.offers.map(mapPromobit).filter((x): x is OfferInput => !!x);
+}
+
 export const promobit: SourceAdapter = {
   id: "promobit",
   name: "Promobit",
@@ -114,10 +127,7 @@ export const promobit: SourceAdapter = {
 
   async search(watch) {
     const q = searchText(watch);
-    if (!q) return [];
-    const r = await fetchJson<{ active_offers?: PromobitOffer[] }>(`${API}/search?q=${encodeURIComponent(q)}`, { minIntervalMs: 1500 });
-    if (!r || !Array.isArray(r.active_offers)) throw new Error("Promobit: formato inesperado na busca");
-    return r.active_offers.map(mapPromobit).filter((x): x is OfferInput => !!x);
+    return q ? promobitSearch(q) : [];
   },
 
   async health() {

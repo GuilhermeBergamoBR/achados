@@ -166,7 +166,7 @@ describe("casa, aparelhos e saúde (mock)", () => {
     const h = await make().health.overview();
     expect(h.overall).toBe("degraded"); // Havan Marília ainda sem chaves
     expect(h.sources.find((s) => s.storeId === "havan-marilia")).toMatchObject({ status: "unknown" });
-    expect(h.sources.some((s) => s.storeId === "amazon")).toBe(false); // indisponível não é "monitorada"
+    expect(h.sources.some((s) => s.storeId === "loja-do-centro")).toBe(false); // indisponível não é "monitorada"
     expect(JSON.stringify(h)).not.toMatch(/https?:\/\/|token|key=|secret/i);
   });
   it("verificar novamente respeita o limite", async () => {
