@@ -649,11 +649,12 @@ export function createSupabaseServices(client: Supa = getSupabase()): Services {
 
     health: {
       async overview() {
-        const [{ siteRows, healthBy }, quotas, summary, tick] = await Promise.all([
+        const [{ siteRows, healthBy }, quotas, summary, tick, cron] = await Promise.all([
           sitesAndHealth(),
           db.from("v_quotas").select("provider, units, limit_units, cost_usd"),
           db.rpc("get_summary"),
           db.from("ticks").select("started_at").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+          db.from("ticks").select("started_at").eq("trigger", "pg_cron").gte("started_at", new Date(Date.now() - 2 * 3600_000).toISOString()).limit(1),
         ]);
         const sum = (must(summary) as unknown as { active_watches: number }) ?? { active_watches: 0 };
         const active = siteRows.filter((x) => !x.household_id && x.support_status !== "unavailable" && x.adapter !== "none");
@@ -688,7 +689,9 @@ export function createSupabaseServices(client: Supa = getSupabase()): Services {
           sources,
           quotas: q,
           monthCostUsd: q.length ? Math.round(cost * 100) / 100 : null,
-          schedulerDescription: "GitHub Actions de hora em hora (reserva). O disparo a cada 15 minutos aguarda configuração.",
+          schedulerDescription: cron.data?.length
+            ? "A cada 15 minutos (agendador do Supabase), com o GitHub Actions de hora em hora como reserva."
+            : "GitHub Actions de hora em hora (reserva). O disparo a cada 15 minutos não rodou nas últimas 2 horas.",
         };
       },
       async recheck(storeId) {

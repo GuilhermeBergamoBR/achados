@@ -112,4 +112,17 @@ describe.skipIf(!run)("serviços Supabase (integração)", () => {
     expect(await s.household.devices()).toEqual([]);
     expect(await s.household.partnerDevices()).toEqual({ connected: 0 });
   });
+
+  it.skipIf(process.env.DISPATCH !== "1")("testar site e verificar novamente disparam o robô (GitHub Actions)", async () => {
+    const t = await s.stores.startSiteTest("https://www.havan.com.br/");
+    expect(["validating_url", "connecting", "detecting_offers", "building_preview", "complete", "failed"]).toContain(t.stage);
+    await s.health.recheck("havan");
+    let cur = t;
+    for (let i = 0; i < 60 && cur.stage !== "complete" && cur.stage !== "failed"; i++) {
+      await new Promise((r) => setTimeout(r, 10_000));
+      cur = await s.stores.getSiteTest(t.id);
+    }
+    console.log("site test:", cur.stage, cur.detectedStoreName, cur.failureReason, cur.preview.length, "itens");
+    expect(["complete", "failed"]).toContain(cur.stage); // o workflow rodou e gravou um resultado
+  }, 660_000);
 });
