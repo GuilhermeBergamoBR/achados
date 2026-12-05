@@ -283,9 +283,9 @@ Helpers: `DeepLinks.match()`, `DeepLinks.digest()` etc. em `@achados/shared`.
 | `promobit` | suportado (API JSON pública: recentes + busca + lista por loja) | 1 ✅ |
 | `havan_site` | suportado (HTML `data-price-*`; a Cloudflare às vezes bloqueia) | 1 ✅ |
 | `havan_instagram` | suportado (Apify + visão do LLM) | 1 ✅ (depende de `APIFY_TOKEN`/`ANTHROPIC_API_KEY`) |
-| `pelando` | suportado (props Astro de `/recentes` e `/busca/<termo>`; temperatura) | 2 ✅ |
+| `pelando` | experimental (props Astro de `/recentes` e `/busca/<termo>`; a Cloudflare bloqueia os IPs do GitHub Actions, sem contornar) | 2 ✅ |
 | `melhores_destinos` | suportado (RSS; preço "a partir de" por pessoa, `attributes.price_basis = "per_person"`) | 2 ✅ |
-| `amazon` | parcial (busca do site; com verificação de robô a rodada falha, sem contornar) | 2 ✅ |
+| `amazon` | experimental (busca do site; bloqueia os IPs do GitHub Actions com 503/verificação, sem contornar) | 2 ✅ |
 | `mercadolivre` | suportado (Apify `riseandcode~apify-mercadolivre-search`, 1×/dia por monitoramento) | 2 ✅ (depende de `APIFY_TOKEN`) |
 | `google_flights` | suportado (Apify `lergassy~google-flights-scraper`, 12 h, monitoramentos de voo com destino). Também atende os sites Azul, Decolar e Skyscanner (`partial`) | 2 ✅ (depende de `APIFY_TOKEN`) |
 | `ifood` | parcial (promoções do iFood no Promobit e no Pelando; mantém a fonte original) | 2 ✅ |
