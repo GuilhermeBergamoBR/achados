@@ -164,9 +164,10 @@ export function monitors(now: Date): Monitor[] {
 const PANELAS_IMG = "/demo/panelas.svg";
 
 export function offers(now: Date): OfferDetail[] {
+  // dias atrás × preço: relativo a "agora" para a janela de 30 dias valer em qualquer data
   const history001 = [
-    ["2026-11-04", 39990], ["2026-11-09", 37990], ["2026-11-14", 38990], ["2026-11-19", 36990],
-    ["2026-11-24", 37650], ["2026-11-27", 34990], ["2026-11-30", 35990], ["2026-12-03", 28990],
+    [29, 39990], [24, 37990], [19, 38990], [14, 36990],
+    [9, 37650], [6, 34990], [3, 35990], [0, 28990],
   ] as const;
   const base = {
     unread: false,
@@ -198,8 +199,8 @@ export function offers(now: Date): OfferDetail[] {
         ],
       },
       scoreGroups: groupScore({ real_discount: 23, historic_low: 15, cross_store: 10, community: 9, seller: 9, reviews: 10, urgency: 0, criteria_fit: 8 }),
-      history: history001.map(([d, p]) => ({ date: at(`${d}T15:00:00Z`), priceCents: p })),
-      historySampleCount: history001.length, historySince: at("2026-11-04T15:00:00Z"),
+      history: history001.map(([d, p]) => ({ date: ago(now, d * 24 * 60 + 30), priceCents: p })),
+      historySampleCount: history001.length, historySince: ago(now, 29 * 24 * 60 + 30),
       criteria: [
         { key: "max_total_price", label: "Até R$ 350", expected: "R$ 350,00", observed: "R$ 289,90", result: "passed", required: true },
         { key: "min_real_discount_pct", label: "Pelo menos 20% abaixo do normal", expected: "20%", observed: "23% abaixo", result: "passed", required: true },
@@ -316,15 +317,16 @@ export const DEFAULT_SETTINGS: PersonalNotificationSettings = {
 };
 
 export function history(now: Date): NotificationHistoryItem[] {
-  const today = (h: number, m: number) => {
+  // sempre "hoje": no horário indicado se já passou; senão, minutos antes de agora (mantendo a ordem)
+  const today = (h: number, m: number, fallbackMinutes: number) => {
     const d = new Date(now);
     d.setUTCHours(h + 3, m, 0, 0); // horário de Brasília (UTC−3)
-    return d > now ? new Date(d.getTime() - 24 * 60 * MIN) : d;
+    return d > now ? ago(now, fallbackMinutes) : d;
   };
   return [
-    { id: "n1", type: "digest", title: "3 achados para vocês", preview: "Casa, Viagens e Comida", sentAt: today(18, 0), recipient: "both", deliveryStatus: "sent", destination: "/resumos/digest-001", read: false },
-    { id: "n2", type: "individual", title: "Panelas por R$ 289,90", preview: "23% abaixo do normal na Havan Marília.", sentAt: today(14, 32), recipient: "both", deliveryStatus: "opened", destination: "/achados/offer-001", read: true },
-    { id: "n3", type: "urgent", title: "Delivery com entrega grátis", preview: "29% abaixo do normal. Entrega grátis.", sentAt: today(12, 10), recipient: "self", deliveryStatus: "sent", destination: "/achados/offer-003", read: false },
+    { id: "n1", type: "digest", title: "3 achados para vocês", preview: "Casa, Viagens e Comida", sentAt: today(18, 0, 1), recipient: "both", deliveryStatus: "sent", destination: "/resumos/digest-001", read: false },
+    { id: "n2", type: "individual", title: "Panelas por R$ 289,90", preview: "23% abaixo do normal na Havan Marília.", sentAt: today(14, 32, 2), recipient: "both", deliveryStatus: "opened", destination: "/achados/offer-001", read: true },
+    { id: "n3", type: "urgent", title: "Delivery com entrega grátis", preview: "29% abaixo do normal. Entrega grátis.", sentAt: today(12, 10, 3), recipient: "self", deliveryStatus: "sent", destination: "/achados/offer-003", read: false },
   ];
 }
 

@@ -8,11 +8,12 @@ import { AuthIllustration } from "@/components/domain/auth-layout";
 import { Main } from "@/components/layout/app-shell";
 import { Button, buttonVariants } from "@/components/primitives/button";
 import { Spinner } from "@/components/primitives/spinner";
-import { createTransferCode, safeNext } from "@/lib/auth";
+import { TransferCodeCard } from "@/components/domain/transfer-code-card";
+import { safeNext } from "@/lib/auth";
 import { detectPlatform, isStandalone } from "@/lib/platform";
 import { dataSource, getSupabase } from "@/lib/supabase/client";
 
-type State = { k: "checking" } | { k: "expired" } | { k: "transfer"; code: string | null; to: string };
+type State = { k: "checking" } | { k: "expired" } | { k: "transfer"; to: string };
 
 /**
  * Destino do link mágico (screens §1B). O Supabase devolve a sessão na URL; aqui decidimos o próximo passo:
@@ -41,12 +42,7 @@ export function ConfirmView() {
       const to = next.startsWith("/convite/") ? next : profileId ? next : `/auth/casa?next=${encodeURIComponent(next)}`;
       const iosBrowser = detectPlatform(navigator.userAgent, navigator.maxTouchPoints) === "ios" && !isStandalone();
       if (!iosBrowser) return router.replace(to as never);
-      setState({ k: "transfer", code: null, to });
-      try {
-        setState({ k: "transfer", code: await createTransferCode(), to });
-      } catch {
-        setState({ k: "transfer", code: null, to });
-      }
+      setState({ k: "transfer", to });
     };
     const { data: sub } = sb.auth.onAuthStateChange((_e, session) => session && void proceed());
     void proceed();
@@ -91,12 +87,9 @@ export function ConfirmView() {
       </AuthIllustration>
       <div className="flex flex-col gap-2">
         <h1 className="text-h1">Você entrou!</h1>
-        <p className="text-body text-text-secondary">Usando o Achados instalado na Tela de Início? Abra o app, toque em “Tenho um código” e digite:</p>
+        <p className="text-body text-text-secondary">Usando o Achados instalado na Tela de Início? Use o código abaixo. Se perder esta tela, gere outro em Ajustes › Instalar aplicativo.</p>
       </div>
-      <p className="text-display tracking-[0.2em]" aria-live="polite" aria-label={state.code ? `Código ${state.code.split("").join(" ")}` : "Gerando código"}>
-        {state.code ?? <Spinner className="mx-auto size-6" />}
-      </p>
-      <p className="text-caption text-text-secondary">O código vale por 10 minutos e só pode ser usado uma vez.</p>
+      <TransferCodeCard autoStart title="Seu código" />
       <Button variant="outline" fullWidth onClick={() => router.replace(state.to as never)}>
         Continuar no navegador
       </Button>

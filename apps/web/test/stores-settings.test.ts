@@ -85,8 +85,10 @@ describe("histórico e resumo", () => {
     const items = await make().notifications.history("all");
     const groups = groupHistoryByDay(items, NOW);
     expect(groups[0]!.label).toBe("Hoje, 03 de dezembro");
-    expect(groups[0]!.items.map((i) => i.id)).toEqual(["n2", "n3"]); // 14h32 e 12h10; o resumo das 18h ainda não aconteceu hoje
-    expect(groups[1]!.label).toBe("Ontem, 02 de dezembro");
+    // o resumo das 18h ainda não aconteceu: o exemplo o põe minutos antes de agora, para "Hoje" nunca ficar vazio
+    expect(groups[0]!.items.map((i) => i.id)).toEqual(["n1", "n2", "n3"]);
+    const yesterday: NotificationHistoryItem = { ...items[0]!, id: "y", sentAt: new Date("2026-12-02T21:00:00Z") };
+    expect(groupHistoryByDay([yesterday], NOW)[0]!.label).toBe("Ontem, 02 de dezembro");
     expect(dayGroupLabel(new Date("2026-11-28T15:00:00Z"), NOW)).toBe("28 de novembro");
     // 02h UTC do dia 4 ainda é dia 3 em Brasília
     const late: NotificationHistoryItem = { ...items[0]!, id: "x", sentAt: new Date("2026-12-04T02:00:00Z") };

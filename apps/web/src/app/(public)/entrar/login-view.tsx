@@ -141,6 +141,7 @@ function LoginView({ params }: { params: URLSearchParams | ReturnType<typeof use
         <div className="flex flex-col gap-2 text-center">
           <h1 className="text-h1">Digite o código</h1>
           <p className="text-body text-text-secondary">Depois de abrir o link no navegador, aparece um código de 8 caracteres. Ele vale por 10 minutos.</p>
+          <p className="text-caption text-text-secondary">Perdeu o código? No navegador em que você entrou, abra Ajustes › Instalar aplicativo e toque em “Mostrar código”. Ou peça um novo link por e-mail: ele mostra um código novo.</p>
         </div>
         <form onSubmit={redeem} className="flex flex-col gap-4" noValidate>
           <TextField
