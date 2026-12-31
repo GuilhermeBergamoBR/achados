@@ -74,7 +74,7 @@ export function TransferCodeCard({ autoStart = false, title = "Entrar no app ins
       {expired && <p className="text-caption text-text-secondary" role="status">O código expirou. Gere outro quando for digitar.</p>}
       {error && <p role="alert" className="text-caption text-danger">{error}</p>}
       <Button variant={code && !expired ? "ghost" : "outline"} fullWidth leadingIcon={code ? RefreshCw : KeyRound} loading={busy} loadingLabel="Gerando código..." onClick={generate}>
-        {code ? "Gerar outro código" : "Mostrar código"}
+        {code ? "Gerar outro código" : "Gerar código"}
       </Button>
     </section>
   );

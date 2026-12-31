@@ -20,7 +20,7 @@ describe("código para o app instalado", () => {
 
   it("no navegador logado, gera sob demanda e permite gerar outro", async () => {
     render(<TransferCodeCard />);
-    fireEvent.click(await screen.findByRole("button", { name: /Mostrar código/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Gerar código/ }));
     expect(await screen.findByText("ABCD-EFGH")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Gerar outro código/ }));
     expect(await screen.findByText("JKMN-PQRS")).toBeTruthy();

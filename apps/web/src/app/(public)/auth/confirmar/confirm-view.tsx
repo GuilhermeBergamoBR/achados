@@ -87,7 +87,7 @@ export function ConfirmView() {
       </AuthIllustration>
       <div className="flex flex-col gap-2">
         <h1 className="text-h1">Você entrou!</h1>
-        <p className="text-body text-text-secondary">Usando o Achados instalado na Tela de Início? Use o código abaixo. Se perder esta tela, gere outro em Ajustes › Instalar aplicativo.</p>
+        <p className="text-body text-text-secondary">Usando o Achados instalado na Tela de Início? Use o código abaixo. Se perder esta tela, gere outro em Ajustes, aqui no navegador.</p>
       </div>
       <TransferCodeCard autoStart title="Seu código" />
       <Button variant="outline" fullWidth onClick={() => router.replace(state.to as never)}>

@@ -148,7 +148,7 @@ export function InstallGuide({ exitHref, continueHref = exitHref }: { exitHref: 
           No iPhone, as notificações só funcionam quando o Achados está na Tela de Início (iOS 16.4 ou mais recente). As telas podem variar conforme a versão.
         </p>
       )}
-      {kind === "ios" && <TransferCodeCard title="Já instalou? Entre no app com um código" />}
+      <TransferCodeCard title="Já instalou? Entre no app com um código" />
       {understood && (
         <p role="status" className="rounded-md bg-primary-soft p-3 text-body text-primary">
           Agora saia do navegador e abra o Achados pelo ícone na Tela de Início.

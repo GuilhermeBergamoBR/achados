@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Main } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/patterns/app-header";
 import { ListRow, ListSection } from "@/components/patterns/list-row";
+import { TransferCodeCard } from "@/components/domain/transfer-code-card";
 import { ProfileCard, SignOutButton } from "./profile-card";
 
 export const metadata: Metadata = { title: "Ajustes" };
@@ -14,6 +15,7 @@ export default function SettingsPage() {
       <AppHeader title="Ajustes" subtitle="Deixe o Achados do seu jeito." />
       <Main>
         <ProfileCard />
+        <TransferCodeCard />
         <ListSection title="Preferências">
           <ListRow href="/ajustes/notificacoes" icon={Bell} label="Notificações" />
           <ListRow href="/ajustes/categorias" icon={Shapes} label="Categorias" />
